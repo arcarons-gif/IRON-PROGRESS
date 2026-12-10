@@ -1,0 +1,99 @@
+/* v-photo.js — foto de un envase o de lo que comes → calorías y macros (Claude analiza la foto) */
+async function photoSample() {
+  try { return await aiSample(); } catch (e) { return null; }
+}
+async function prepImage(file) {
+  const draw = (w, h, src) => { const k = Math.min(1, 1600 / Math.max(w, h)), cv = document.createElement('canvas'); cv.width = Math.round(w * k); cv.height = Math.round(h * k); cv.getContext('2d').drawImage(src, 0, 0, cv.width, cv.height); return new Promise(r => cv.toBlob(r, 'image/jpeg', 0.85)); };
+  try { const bmp = await createImageBitmap(file), b = await draw(bmp.width, bmp.height, bmp); if (b) return b; } catch (e) { }
+  const url = URL.createObjectURL(file);
+  try { const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('img')); i.src = url; }), b = await draw(img.naturalWidth, img.naturalHeight, img); if (b) return b; } catch (e) { } finally { URL.revokeObjectURL(url); }
+  return /^image\/(jpeg|png|webp|gif)$/.test(file.type) ? file : null;
+}
+function photoPrompt(txt, prev, corr) {
+  return `Eres el nutricionista de una app de fitness en español. Analiza la(s) foto(s): lo que la persona ha comido o bebido (puede ser el envase o la etiqueta nutricional, y/o la comida servida).
+Reglas:
+1. Identifica cada alimento o bebida distinto.
+2. Si ves una etiqueta nutricional o un envase reconocible, usa sus valores por 100 g/ml y el peso del envase. Si no, usa valores medios de un alimento equivalente.
+3. Cantidad consumida: si la persona la indica (texto abajo: "la mitad", "30 g", "2 latas"…), úsala. Si no, estima la ración que se ve (envase abierto, plato, vaso…) y di "estimación visual".
+4. kcal, p, c y f son el TOTAL de lo consumido (no por 100 g). grams = gramos o ml consumidos. Redondea sin decimales.
+5. Si falta un dato clave que cambia mucho el resultado (cuánto ha comido), ponlo en "question" como pregunta corta; aun así da tu mejor estimación.
+Responde SOLO con JSON: {"items":[{"name":"","grams":0,"kcal":0,"p":0,"c":0,"f":0,"gluten":false,"lactose":false,"chocolate":false,"basis":"etiqueta|estimación visual|dato del usuario","note":"una frase con la suposición clave"}],"question":""}
+Si las fotos no muestran comida ni bebida: items [] y explícalo en question.
+${txt ? `Lo que dice la persona sobre la cantidad o el contexto: "${txt}"\n` : ''}${prev ? `Tu análisis anterior fue: ${JSON.stringify(prev)}\nLa persona lo corrige así: "${corr}". Recalcula teniendo en cuenta la corrección.\n` : ''}`;
+}
+const PH = { files: [], res: null, meal: null, off: true };
+ACT.offPhoto = async () => {
+  const sample = await photoSample();
+  if (!sample) { toast('Para analizar fotos fuera de Claude, pega tu clave de API en Perfil → IA fuera de Claude', 'err'); return; }
+  const lim = await sample.limits().catch(() => null);
+  if (!lim || !lim.images) { toast('El envío de fotos no está disponible en esta vista', 'err'); return; }
+  PH.files = []; PH.res = null; PH.meal = typeof offMeal === 'function' ? offMeal() : 'merienda'; PH.off = true;
+  const m = openSheet('', { sticky: true }); let busy = false, ctl = null, thumbs = [], txt = '';
+  const draw = () => {
+    const r = PH.res;
+    m.el.innerHTML = `<div class="grab"></div><div class="row sb"><h2 style="margin:0">Foto de lo que comes</h2><button class="ibtn sm" data-k="x" aria-label="Cerrar">${icon('x', 'sm')}</button></div>
+    <div class="small muted" style="margin:6px 0 10px">Haz una foto del envase (mejor con la etiqueta) o de la comida. Dime cuánto te has comido y calculo las calorías.</div>
+    <input type="file" id="phf" accept="image/*" multiple hidden>
+    <div class="row wrap" style="margin-bottom:8px"><button class="btn primary" data-k="pick">${icon('plus', 'sm')} ${PH.files.length ? 'Añadir otra foto' : 'Hacer o elegir foto'}</button>${PH.files.length ? `<button class="btn ghost" data-k="clear">Quitar fotos</button>` : ''}</div>
+    ${thumbs.length ? `<div class="row wrap" style="gap:8px;margin-bottom:8px">${thumbs.map(u => `<img src="${u}" style="width:78px;height:78px;object-fit:cover;border-radius:12px" alt="foto">`).join('')}</div>` : ''}
+    <div class="field"><label>¿Cuánto has comido? (opcional)</label><input id="pht" placeholder="Ej.: la mitad de la bolsa · 30 g · 2 latas" value="${esc(txt)}" autocomplete="off"></div>
+    <div class="seg" style="margin:8px 0">${MEALS.map(([k, n]) => `<button class="${PH.meal === k ? 'on' : ''}" data-meal="${k}">${n}</button>`).join('')}</div>
+    <label class="row small" style="gap:8px;margin-bottom:10px"><input type="checkbox" id="pho" ${PH.off ? 'checked' : ''}> Marcar como fuera de dieta</label>
+    <button class="btn primary big block" data-k="go" ${PH.files.length && !busy ? '' : 'disabled'}>${busy ? 'Analizando…' : icon('bolt', 'sm') + ' Calcular'}</button>
+    ${busy ? `<button class="btn block" style="margin-top:8px" data-k="stop">Parar</button>` : ''}
+    <div id="phr">${r ? resHtml(r) : ''}</div>`;
+    const f = m.el.querySelector('#phf'); f.addEventListener('change', async () => {
+      try {
+        const arr = [...f.files].slice(0, Math.max(1, (lim.images.maxCount || 4) - PH.files.length)); let bad = 0;
+        for (const x of arr) { const b = await prepImage(x); if (!b) { bad++; continue; } PH.files.push(b); thumbs.push(URL.createObjectURL(b)); }
+        if (bad) toast('No he podido leer ' + (bad > 1 ? 'esas fotos' : 'esa foto') + ' (formato no compatible). Prueba con otra o haz una captura de pantalla.', 'err');
+      } catch (err) { toast('Error al cargar la foto: ' + ((err && err.message) || err), 'err'); }
+      PH.res = null; draw();
+    });
+    const t = m.el.querySelector('#pht'); t.addEventListener('input', e => { txt = e.target.value; });
+    m.el.querySelector('#pho').addEventListener('change', e => { PH.off = e.target.checked; });
+  };
+  const resHtml = r => {
+    if (r.error) return `<div class="card flat" style="margin-top:10px"><div class="small amber">${esc(r.error)}</div></div>`;
+    const its = r.items || [];
+    return `<div style="margin-top:12px">${r.question ? `<div class="hint small" style="margin-bottom:8px">${esc(r.question)}</div>` : ''}${its.length ? its.map((it, i) => `<div class="card" data-i="${i}"><label class="row" style="gap:8px"><input type="checkbox" data-in="${i}" checked><b class="grow">${esc(it.name)}</b></label><div class="small muted" style="margin:2px 0 8px">${esc(it.basis || '')}${it.note ? ' · ' + esc(it.note) : ''}</div>
+      <div class="fgrid"><div class="field"><label>Cantidad (g/ml)</label><input inputmode="decimal" data-f="g" value="${nf(it.grams, 0)}"></div><div class="field"><label>kcal</label><input inputmode="decimal" data-f="k" value="${nf(it.kcal, 0)}"></div><div class="field"><label>Prot. (g)</label><input inputmode="decimal" data-f="p" value="${nf(it.p, 0)}"></div><div class="field"><label>Hidr. (g)</label><input inputmode="decimal" data-f="c" value="${nf(it.c, 0)}"></div><div class="field"><label>Grasa (g)</label><input inputmode="decimal" data-f="f" value="${nf(it.f, 0)}"></div></div>${(it.gluten || it.lactose || it.chocolate) ? `<div class="small"><span class="tag-al">⚠ ${[it.gluten ? 'gluten' : '', it.lactose ? 'lactosa' : '', it.chocolate ? 'chocolate' : ''].filter(Boolean).join(', ')}</span></div>` : ''}</div>`).join('') + `<button class="btn primary block" data-k="add">${icon('check', 'sm')} Añadir al diario</button>` : ''}
+      <div class="field" style="margin-top:10px"><label>¿Algo está mal? Corrígeme</label><input id="phc" placeholder="Ej.: eran 40 g · era sin azúcar" autocomplete="off"></div><button class="btn block" data-k="fix">Recalcular con la corrección</button></div>`;
+  };
+  const run = async (corr) => {
+    busy = true; ctl = new AbortController(); draw();
+    try {
+      const out = await sample.json(photoPrompt(txt.trim(), corr ? PH.res : null, corr), { images: PH.files, modelTier: 'default', signal: ctl.signal, cache: false });
+      if (!out || !Array.isArray(out.items)) throw { code: 'invalid_json' };
+      out.items = out.items.map(x => ({ name: String(x.name || 'Alimento'), grams: +x.grams || 100, kcal: +x.kcal || 0, p: +x.p || 0, c: +x.c || 0, f: +x.f || 0, gluten: !!x.gluten, lactose: !!x.lactose, chocolate: !!x.chocolate, basis: String(x.basis || ''), note: String(x.note || '') }));
+      out.question = String(out.question || ''); PH.res = out;
+    } catch (e) {
+      const c = e && e.code; if (c === 'cancelled') PH.res = null;
+      else PH.res = { error: c === 'not_granted' ? 'Necesito tu permiso para que Claude analice la foto.' : c === 'rate_limited' ? 'Demasiadas peticiones o límite de uso: prueba dentro de un rato.' : c === 'images_unavailable' ? 'Esta vista no permite enviar fotos a Claude. Abre la app dentro de Claude (no desde un enlace suelto).' : c === 'session_expired' ? 'Tu sesión de Claude ha caducado: vuelve a abrir la app.' : c === 'sampling_disabled' ? 'Claude no está disponible para tu cuenta ahora mismo.' : c === 'image_rejected' ? 'No he podido leer esa foto. Prueba con otra.' : 'No he conseguido calcularlo (' + (c || (e && e.message) || 'error') + '). Prueba otra foto o escríbelo a mano.' };
+    }
+    busy = false; ctl = null; draw();
+  };
+  m.el.addEventListener('click', e => {
+    const mb = e.target.closest('[data-meal]'); if (mb) { PH.meal = mb.dataset.meal; draw(); return; }
+    const k = (e.target.closest('[data-k]') || {}).dataset && e.target.closest('[data-k]').dataset.k; if (!k) return;
+    if (k === 'x') { if (ctl) ctl.abort(); thumbs.forEach(u => URL.revokeObjectURL(u)); m.close(); render(); }
+    else if (k === 'pick') m.el.querySelector('#phf').click();
+    else if (k === 'clear') { PH.files = []; thumbs = []; PH.res = null; draw(); }
+    else if (k === 'go') run(null);
+    else if (k === 'stop') { if (ctl) ctl.abort(); }
+    else if (k === 'fix') { const c = (m.el.querySelector('#phc') || {}).value || ''; if (!c.trim()) { toast('Escribe qué hay que corregir', 'err'); return; } run(c.trim()); }
+    else if (k === 'add') {
+      const cards = [...m.el.querySelectorAll('[data-i]')]; let n = 0, kc = 0;
+      cards.forEach(cd => {
+        if (!cd.querySelector('[data-in]').checked) return; const i = +cd.dataset.i, it = PH.res.items[i], v = {};
+        cd.querySelectorAll('[data-f]').forEach(x => { v[x.dataset.f] = parseFloat(String(x.value).replace(',', '.')) || 0; });
+        if (!(v.g > 0)) return; const per = x => x / v.g * 100;
+        const food = { id: 'c_' + uid(), n: it.name, cat: 'Fuera de dieta', k: per(v.k), p: per(v.p), c: per(v.c), f: per(v.f), al: [], warn: '', unit: null, flags: { gluten: it.gluten, lactose: it.lactose, chocolate: it.chocolate }, approx: true, custom: true, off: PH.off };
+        S.customFoods.push(food); logFood(nDate(), PH.meal, food, v.g, PH.off); n++; kc += v.k;
+      });
+      if (!n) { toast('Marca al menos un alimento', 'err'); return; }
+      Store.touch('core'); toast(`${n} añadido(s) · ${kcalFmt(kc)} kcal`, 'ok'); thumbs.forEach(u => URL.revokeObjectURL(u)); m.close(); render();
+    }
+  });
+  draw();
+};
