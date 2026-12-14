@@ -81,5 +81,6 @@
   box.querySelector('#chatSend').onclick = () => send(box.querySelector('#chatIn').value);
   box.querySelector('#chatIn').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(e.target.value); } });
   sync();
+  window.__chatAsk = t => { setOpen(true); sync(); if (t) send(t); };
   window.__chatTools = TOOLS; window.__chatRefresh = () => { try { drawChips(); } catch (e) { } };
 })();

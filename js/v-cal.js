@@ -71,6 +71,7 @@ function horizonDates() { const n = UI.shopH || 7, s = UI.shopFrom === 'lunes' ?
 function smartPlan() {
   const dates = horizonDates(), H = dates.length, gap = UI.shopGap || 4, fm = foodMapNow(), need = {};
   dates.forEach((d, i) => MEALS.forEach(([k]) => plannerItems(d, k).forEach(it => { const f = fm[it.fid]; if (!f || f.home) return; (need[it.fid] = need[it.fid] || Array(H).fill(0))[i] += it.g; })));
+  const _pan = S.settings.pantry || {}; Object.keys(need).forEach(id => { let st = _pan[id] || 0, a = need[id]; for (let i = 0; i < H && st > 0; i++) { const t = Math.min(st, a[i]); a[i] -= t; st -= t; } });
   const trips = []; for (let t = 0; t < H; t += gap) trips.push({ s: t, e: Math.min(H, t + gap), lines: [] });
   const done = {}, uncovered = [];
   trips.forEach(tr => {
