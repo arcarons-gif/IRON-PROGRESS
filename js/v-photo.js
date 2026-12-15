@@ -24,7 +24,7 @@ ${txt ? `Lo que dice la persona sobre la cantidad o el contexto: "${txt}"\n` : '
 const PH = { files: [], res: null, meal: null, off: true };
 ACT.offPhoto = async () => {
   const sample = await photoSample();
-  if (!sample) { toast('Para analizar fotos fuera de Claude, pega tu clave de API en Perfil → IA fuera de Claude', 'err'); return; }
+  if (!sample) { toast((typeof sbOk === 'function' && sbOk()) ? 'Entra en tu cuenta para analizar fotos con IA' : 'Para analizar fotos fuera de Claude, pega tu clave de API en Perfil → IA fuera de Claude', 'err'); return; }
   const lim = await sample.limits().catch(() => null);
   if (!lim || !lim.images) { toast('El envío de fotos no está disponible en esta vista', 'err'); return; }
   PH.files = []; PH.res = null; PH.meal = typeof offMeal === 'function' ? offMeal() : 'merienda'; PH.off = true;

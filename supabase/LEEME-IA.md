@@ -23,7 +23,7 @@ Opcionales (si no los pones, valen los de entre paréntesis):
 - `AI_MODEL` (claude-haiku-5-5): modelo; Haiku es el más barato. Sonnet 5.5 (`claude-sonnet-5-5`) responde mejor y cuesta más.
 - `FREE_DAILY_LIMIT` (40): llamadas al modelo por usuario y día en el plan gratis (una pregunta suele gastar 2-3).
 - `PRO_DAILY_LIMIT` (400): límite del plan de pago.
-- `MAX_OUTPUT_TOKENS` (1200): longitud máxima de cada respuesta.
+- `MAX_OUTPUT_TOKENS` (2000): longitud máxima de cada respuesta.
 No hace falta crear `SUPABASE_URL` ni `SUPABASE_SERVICE_ROLE_KEY`: Supabase los pone solo.
 
 ## 5. Probar

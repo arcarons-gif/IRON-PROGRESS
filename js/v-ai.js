@@ -8,10 +8,12 @@ const AIKEY = {
 const proxyFetch = async (body, signal) => { const c = sbCfg(), t = await sbToken(); return fetch(c.url + '/functions/v1/ai-chat', { method: 'POST', signal, headers: { 'content-type': 'application/json', apikey: c.anon, Authorization: 'Bearer ' + t }, body: JSON.stringify({ messages: body.messages, tools: body.tools, max_tokens: body.max_tokens, q: body.q }) }); };
 const aiVote = async (id, vote) => { const c = sbCfg(), t = await sbToken(); return fetch(c.url + '/functions/v1/ai-chat', { method: 'POST', headers: { 'content-type': 'application/json', apikey: c.anon, Authorization: 'Bearer ' + t }, body: JSON.stringify({ feedback: { id, vote } }) }); };
 /* el chat del entrenador puede usar el servidor de la app (con cuenta); el resto de funciones de IA, no */
-async function aiChatSample() { const s = await aiSample(); if (s) return s; try { if (typeof sbOk === 'function' && sbOk() && sbSess()) return apiSample(true); } catch (e) { } return null; }
-async function aiSample() {
+async function aiChatSample() { const s = await aiSample(true); if (s) return s; try { if (typeof sbOk === 'function' && sbOk() && sbSess()) return apiSample('chat'); } catch (e) { } return null; }
+async function aiSample(noProxy) {
   try { if (typeof claude !== 'undefined' && claude && claude.use) { const s = await claude.use('sample'); if (s) return s; } } catch (e) { }
-  return AIKEY.get() ? apiSample() : null;
+  if (AIKEY.get()) return apiSample();
+  if (!noProxy) { try { if (typeof sbOk === 'function' && sbOk() && sbSess()) return apiSample(true); } catch (e) { } }
+  return null;
 }
 const aiViaClaude = async () => { try { return !!(typeof claude !== 'undefined' && claude && claude.use && await claude.use('sample')); } catch (e) { return false; } };
 function apiSample(proxy) {
@@ -23,7 +25,7 @@ function apiSample(proxy) {
     const defs = (opts.tools || []).map(t => ({ name: t.name, description: t.description, input_schema: t.inputSchema || { type: 'object', properties: {} } }));
     let text = '', faq = null;
     for (let it = 0; it < 10; it++) {
-      const body = { model: AIKEY.model(), max_tokens: 4096, messages: msgs }; if (defs.length) body.tools = defs; if (proxy && it === 0 && window.__chatQ) body.q = window.__chatQ;
+      const body = { model: AIKEY.model(), max_tokens: 4096, messages: msgs }; if (defs.length) body.tools = defs; if (proxy === 'chat' && it === 0 && window.__chatQ) body.q = window.__chatQ;
       const r = await (proxy ? proxyFetch(body, opts.signal) : fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal: opts.signal, headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify(body) }));
       if (!r.ok) { let m = ''; try { m = (await r.json()).error.message; } catch (e) { } const err = new Error(r.status === 401 ? (proxy ? 'Sesión caducada: entra de nuevo' : 'Clave de API no válida') : (m || 'Error ' + r.status)); err.code = r.status === 429 ? 'rate_limited' : r.status === 401 ? 'bad_key' : 'error'; throw err; }
       const j = await r.json(); if (j.faq_id) faq = j.faq_id; msgs.push({ role: 'assistant', content: j.content });

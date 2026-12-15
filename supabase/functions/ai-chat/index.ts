@@ -19,7 +19,7 @@ const FREE = +(Deno.env.get('FREE_DAILY_LIMIT') || 40);   // llamadas al modelo 
 const PRO = +(Deno.env.get('PRO_DAILY_LIMIT') || 400);    // plan de pago
 const GLOBAL = +(Deno.env.get('GLOBAL_DAILY_LIMIT') || 3000); // tope total de llamadas al modelo por día (todos los usuarios)
 const THR = +(Deno.env.get('FAQ_THRESHOLD') || 0.92);       // parecido mínimo para reutilizar una respuesta guardada
-const MAX_OUT = +(Deno.env.get('MAX_OUTPUT_TOKENS') || 1200);
+const MAX_OUT = +(Deno.env.get('MAX_OUTPUT_TOKENS') || 2000);
 
 const msgsSingle = (m: any[]) => m.length === 1 && typeof m[0]?.content === 'string';
 
