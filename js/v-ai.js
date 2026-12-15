@@ -5,7 +5,8 @@ const AIKEY = {
   model() { try { return localStorage.getItem('iron_ai_model') || 'claude-sonnet-5-5'; } catch (e) { return 'claude-sonnet-5-5'; } },
   setModel(m) { try { localStorage.setItem('iron_ai_model', m); } catch (e) { } }
 };
-const proxyFetch = async (body, signal) => { const c = sbCfg(), t = await sbToken(); return fetch(c.url + '/functions/v1/ai-chat', { method: 'POST', signal, headers: { 'content-type': 'application/json', apikey: c.anon, Authorization: 'Bearer ' + t }, body: JSON.stringify({ messages: body.messages, tools: body.tools, max_tokens: body.max_tokens }) }); };
+const proxyFetch = async (body, signal) => { const c = sbCfg(), t = await sbToken(); return fetch(c.url + '/functions/v1/ai-chat', { method: 'POST', signal, headers: { 'content-type': 'application/json', apikey: c.anon, Authorization: 'Bearer ' + t }, body: JSON.stringify({ messages: body.messages, tools: body.tools, max_tokens: body.max_tokens, q: body.q }) }); };
+const aiVote = async (id, vote) => { const c = sbCfg(), t = await sbToken(); return fetch(c.url + '/functions/v1/ai-chat', { method: 'POST', headers: { 'content-type': 'application/json', apikey: c.anon, Authorization: 'Bearer ' + t }, body: JSON.stringify({ feedback: { id, vote } }) }); };
 /* el chat del entrenador puede usar el servidor de la app (con cuenta); el resto de funciones de IA, no */
 async function aiChatSample() { const s = await aiSample(); if (s) return s; try { if (typeof sbOk === 'function' && sbOk() && sbSess()) return apiSample(true); } catch (e) { } return null; }
 async function aiSample() {
@@ -20,14 +21,14 @@ function apiSample(proxy) {
     const msgs = (typeof input === 'string' ? [{ role: 'user', content: input }] : input.map(m => ({ role: m.role, content: m.content })));
     if (opts.images && opts.images.length) { const last = msgs[msgs.length - 1], bl = []; for (const b of opts.images) bl.push({ type: 'image', source: { type: 'base64', media_type: b.type || 'image/jpeg', data: await b64(b) } }); bl.push({ type: 'text', text: last.content }); last.content = bl; }
     const defs = (opts.tools || []).map(t => ({ name: t.name, description: t.description, input_schema: t.inputSchema || { type: 'object', properties: {} } }));
-    let text = '';
+    let text = '', faq = null;
     for (let it = 0; it < 10; it++) {
-      const body = { model: AIKEY.model(), max_tokens: 4096, messages: msgs }; if (defs.length) body.tools = defs;
+      const body = { model: AIKEY.model(), max_tokens: 4096, messages: msgs }; if (defs.length) body.tools = defs; if (proxy && it === 0 && window.__chatQ) body.q = window.__chatQ;
       const r = await (proxy ? proxyFetch(body, opts.signal) : fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal: opts.signal, headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify(body) }));
       if (!r.ok) { let m = ''; try { m = (await r.json()).error.message; } catch (e) { } const err = new Error(r.status === 401 ? (proxy ? 'Sesión caducada: entra de nuevo' : 'Clave de API no válida') : (m || 'Error ' + r.status)); err.code = r.status === 429 ? 'rate_limited' : r.status === 401 ? 'bad_key' : 'error'; throw err; }
-      const j = await r.json(); msgs.push({ role: 'assistant', content: j.content });
+      const j = await r.json(); if (j.faq_id) faq = j.faq_id; msgs.push({ role: 'assistant', content: j.content });
       const tx = j.content.filter(c => c.type === 'text').map(c => c.text).join(''); if (tx) { text += (text ? '\n' : '') + tx; if (opts.onText) opts.onText({ text, delta: tx }); }
-      const uses = j.content.filter(c => c.type === 'tool_use'); if (!uses.length || j.stop_reason !== 'tool_use') return { text, truncated: j.stop_reason === 'max_tokens' };
+      const uses = j.content.filter(c => c.type === 'tool_use'); if (!uses.length || j.stop_reason !== 'tool_use') return { text, faq, truncated: j.stop_reason === 'max_tokens' };
       const results = [];
       for (const u of uses) { const t = (opts.tools || []).find(x => x.name === u.name); let out; try { out = t ? await t.execute(u.input || {}) : { error: 'herramienta desconocida' }; } catch (e) { out = { ok: false, error: String(e && e.message || e) }; } results.push({ type: 'tool_result', tool_use_id: u.id, content: JSON.stringify(out === undefined ? { ok: true } : out).slice(0, 12000) }); }
       msgs.push({ role: 'user', content: results });

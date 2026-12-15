@@ -26,7 +26,7 @@ const accHtml = (k, title, hint, inner, openDefault) => inner ? `<details class=
 const cardKey = el => { const h = el.querySelector && el.querySelector('h4, h2, h3'); return ((h ? h.textContent : el.textContent.slice(0, 50)) || '').trim().toLowerCase(); };
 const fmtK = n => nf(Math.round(n), 0);
 function uxHero() {
-  const t = today(), h = new Date().getHours(), tot = dayTotals(t), s = S.settings, nw = nextWorkout(), name = S.profile.name;
+  const t = today(), h = new Date().getHours(), tot = dayTotals(t), s = S.settings, nw = nextWorkout(), name = (window.dispName ? window.dispName(true) : S.profile.name);
   const hi = (h < 7 ? 'Buenas noches' : h < 13 ? 'Buenos días' : h < 21 ? 'Buenas tardes' : 'Buenas noches') + (name ? ', ' + esc(name) : '');
   const kRest = Math.round(s.kcal - tot.k), pRest = Math.round(s.p - tot.p);
   const doneToday = S.sessions.some(x => x.date === t), trainToday = !doneToday && nw && nw.isToday;

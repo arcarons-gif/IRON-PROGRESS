@@ -21,7 +21,7 @@ async function sbToken() {
   try { const c = sbCfg(), r = await fetch(c.url + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: { apikey: c.anon, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: s.refresh_token }) }); if (!r.ok) { if (r.status === 400 || r.status === 401) sbLS.del('iron_sb_sess'); return null; } const n = sbSave(await r.json()); return n && n.access_token; } catch (e) { return s.exp > Date.now() ? s.access_token : null; }
 }
 const sbRedir = () => /^https:/.test(location.href) && !(window.claude && window.claude.use) ? '?redirect_to=' + encodeURIComponent(location.href.split('#')[0].split('?')[0]) : '';
-async function sbSignUp(email, pw) { const r = await sbReq('/auth/v1/signup' + sbRedir(), { method: 'POST', auth: false, body: { email, password: pw, data: { consent_health: new Date().toISOString(), consent_version: '2026-12', onboard: 'pending' } } }); if (r && r.access_token) { sbSave(r); return 'ok'; } return 'confirm'; }
+async function sbSignUp(email, pw) { const r = await sbReq('/auth/v1/signup' + sbRedir(), { method: 'POST', auth: false, body: { email, password: pw, data: { consent_health: new Date().toISOString(), consent_version: '2026-12', terms_accepted: new Date().toISOString(), age14: true, onboard: 'pending' } } }); if (r && r.access_token) { sbSave(r); return 'ok'; } return 'confirm'; }
 async function sbSignIn(email, pw) { sbSave(await sbReq('/auth/v1/token?grant_type=password', { method: 'POST', auth: false, body: { email, password: pw } })); return 'ok'; }
 const sbRecover = email => sbReq('/auth/v1/recover' + sbRedir(), { method: 'POST', auth: false, body: { email } });
 /* ---- almacenamiento: mismo contrato que la nube de Claude ---- */

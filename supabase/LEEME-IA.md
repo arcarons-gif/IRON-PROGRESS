@@ -38,3 +38,33 @@ Ese campo no lo puede editar el usuario. Más adelante lo automatizamos con Stri
 - La clave nunca llega al móvil ni a GitHub.
 - Solo usuarios con sesión válida; el servidor fija modelo, longitud, lista de herramientas y reglas del entrenador (solo entreno y nutrición).
 - La tabla de uso no es accesible desde la app (RLS sin políticas).
+
+---
+# Actualización: memoria de respuestas, 👍/👎 y tope global de gasto
+
+Se hace UNA vez, después de que el chat ya funcione (pasos 1-5 de arriba).
+
+## A. Nuevo SQL
+Supabase → SQL Editor → New query → pega TODO `supabase/ai2.sql` → Run.
+(Activa la extensión `vector`, que viene incluida y es gratis.)
+
+## B. Actualizar la función
+Edge Functions → `ai-chat` → edita el código → borra todo, pega el nuevo `supabase/functions/ai-chat/index.ts` → Deploy.
+No hay que tocar los secretos.
+
+## C. Opcionales (Secrets)
+- `GLOBAL_DAILY_LIMIT` (3000): tope de llamadas al modelo por día entre todos los usuarios. Al llegar, el entrenador dice «descansa por hoy», pero las respuestas guardadas siguen funcionando.
+- `FAQ_THRESHOLD` (0.92): parecido mínimo para reutilizar una respuesta. Más alto = más estricto.
+
+## Cómo funciona
+1. Solo se usa la memoria en el PRIMER mensaje de una conversación y si no es personal (sin «mi», «hoy», números, órdenes como «cambia», «apunta»…).
+2. Si hay una respuesta guardada parecida, se devuelve gratis.
+3. Si no, la IA responde sin datos personales y, si es una pregunta general, se guarda para todos.
+4. Cada respuesta tiene 👍/👎. Con varios 👎 deja de servirse.
+
+## Revisar y retirar respuestas
+Table Editor → `ai_faq`: columnas `q`, `a`, `hits` (veces servida), `up`, `down`.
+Para retirar una: pon `approved` = false. Puedes editar `a` para corregirla.
+
+## Límite de gasto de Anthropic
+console.anthropic.com → Configuración → Límites → límite mensual de gasto. No actives la recarga automática al principio.
