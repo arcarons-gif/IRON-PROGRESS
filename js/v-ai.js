@@ -5,15 +5,26 @@ const AIKEY = {
   model() { try { return localStorage.getItem('iron_ai_model') || 'claude-sonnet-5-5'; } catch (e) { return 'claude-sonnet-5-5'; } },
   setModel(m) { try { localStorage.setItem('iron_ai_model', m); } catch (e) { } }
 };
-const proxyFetch = async (body, signal) => { const c = sbCfg(), t = await sbToken(); return fetch(c.url + '/functions/v1/ai-chat', { method: 'POST', signal, headers: { 'content-type': 'application/json', apikey: c.anon, Authorization: 'Bearer ' + t }, body: JSON.stringify({ messages: body.messages, tools: body.tools, max_tokens: body.max_tokens, q: body.q }) }); };
+const proxyFetch = async (body, signal) => {
+  const c = sbCfg(), go = async () => fetch(c.url + '/functions/v1/ai-chat', { method: 'POST', signal, headers: { 'content-type': 'application/json', apikey: c.anon, Authorization: 'Bearer ' + await sbToken() }, body: JSON.stringify({ messages: body.messages, tools: body.tools, max_tokens: body.max_tokens, q: body.q }) });
+  let r = await go();
+  if (r.status === 401) { try { const ss = sbSess(); if (ss) { ss.exp = 0; sbLS.set('iron_sb_sess', JSON.stringify(ss)); } r = await go(); } catch (e) { } }  /* token caducado: renovar y reintentar una vez */
+  return r;
+};
 const aiVote = async (id, vote) => { const c = sbCfg(), t = await sbToken(); return fetch(c.url + '/functions/v1/ai-chat', { method: 'POST', headers: { 'content-type': 'application/json', apikey: c.anon, Authorization: 'Bearer ' + t }, body: JSON.stringify({ feedback: { id, vote } }) }); };
 /* con cuenta, la IA (chat, alimentos, fotos) usa el servidor de la app; solo el chat envía la pregunta a la memoria */
 async function aiChatSample() { const s = await aiSample(true); if (s) return s; try { if (typeof sbOk === 'function' && sbOk() && sbSess()) return apiSample('chat'); } catch (e) { } return null; }
 async function aiSample(noProxy) {
   try { if (typeof claude !== 'undefined' && claude && claude.use) { const s = await claude.use('sample'); if (s) return s; } } catch (e) { }
-  if (AIKEY.get()) return apiSample();
+  if (AIKEY.get()) { const own = apiSample(), logged = (() => { try { return typeof sbOk === 'function' && sbOk() && !!sbSess(); } catch (e) { return false; } })(); return logged ? aiFallback(own, () => apiSample(noProxy ? 'chat' : true)) : own; }
   if (!noProxy) { try { if (typeof sbOk === 'function' && sbOk() && sbSess()) return apiSample(true); } catch (e) { } }
   return null;
+}
+/* clave propia caducada/inválida/sin saldo → con cuenta, se usa el servidor de la app en vez de fallar */
+function aiFallback(own, mkProxy) {
+  const f = async (input, opts = {}) => { try { return await own(input, opts); } catch (e) { if (e && (e.code === 'bad_key' || e.code === 'rate_limited' || /credit|balance|saldo|invalid|clave/i.test(String(e.message)))) { try { toast('Tu clave propia no funciona: uso el servidor de la app (puedes borrarla en Perfil)', 'warn'); } catch (x) { } return mkProxy()(input, opts); } throw e; } };
+  f.limits = own.limits; f.json = async (prompt, opts = {}) => { const r = await f(String(prompt) + '\n\nResponde SOLO con JSON válido, sin texto antes ni después.', opts); let t = (r.text || '').replace(/```json|```/g, ''); const a = t.indexOf('{'), z = t.lastIndexOf('}'); if (a < 0 || z < a) throw new Error('La IA no devolvió datos válidos'); return JSON.parse(t.slice(a, z + 1)); };
+  return f;
 }
 const aiViaClaude = async () => { try { return !!(typeof claude !== 'undefined' && claude && claude.use && await claude.use('sample')); } catch (e) { return false; } };
 function apiSample(proxy) {
@@ -27,7 +38,7 @@ function apiSample(proxy) {
     for (let it = 0; it < 10; it++) {
       const body = { model: AIKEY.model(), max_tokens: 4096, messages: msgs }; if (defs.length) body.tools = defs; if (proxy === 'chat' && it === 0 && window.__chatQ) body.q = window.__chatQ;
       const r = await (proxy ? proxyFetch(body, opts.signal) : fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal: opts.signal, headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify(body) }));
-      if (!r.ok) { let m = ''; try { m = (await r.json()).error.message; } catch (e) { } const err = new Error(r.status === 401 ? (proxy ? 'Sesión caducada: entra de nuevo' : 'Clave de API no válida') : (m || 'Error ' + r.status)); err.code = r.status === 429 ? 'rate_limited' : r.status === 401 ? 'bad_key' : 'error'; throw err; }
+      if (!r.ok) { let m = ''; try { m = (await r.json()).error.message; } catch (e) { } const err = new Error(r.status === 401 ? (proxy ? 'Tu sesión ha caducado: cierra sesión y vuelve a entrar' + (m ? ' (' + m + ')' : '') : 'Clave de API no válida') : (m || 'Error ' + r.status)); err.code = r.status === 429 ? 'rate_limited' : r.status === 401 ? (proxy ? 'auth' : 'bad_key') : 'error'; throw err; }
       const j = await r.json(); if (j.faq_id) faq = j.faq_id; msgs.push({ role: 'assistant', content: j.content });
       const tx = j.content.filter(c => c.type === 'text').map(c => c.text).join(''); if (tx) { text += (text ? '\n' : '') + tx; if (opts.onText) opts.onText({ text, delta: tx }); }
       const uses = j.content.filter(c => c.type === 'tool_use'); if (!uses.length || j.stop_reason !== 'tool_use') return { text, faq, truncated: j.stop_reason === 'max_tokens' };
