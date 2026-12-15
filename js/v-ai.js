@@ -7,7 +7,7 @@ const AIKEY = {
 };
 const proxyFetch = async (body, signal) => { const c = sbCfg(), t = await sbToken(); return fetch(c.url + '/functions/v1/ai-chat', { method: 'POST', signal, headers: { 'content-type': 'application/json', apikey: c.anon, Authorization: 'Bearer ' + t }, body: JSON.stringify({ messages: body.messages, tools: body.tools, max_tokens: body.max_tokens, q: body.q }) }); };
 const aiVote = async (id, vote) => { const c = sbCfg(), t = await sbToken(); return fetch(c.url + '/functions/v1/ai-chat', { method: 'POST', headers: { 'content-type': 'application/json', apikey: c.anon, Authorization: 'Bearer ' + t }, body: JSON.stringify({ feedback: { id, vote } }) }); };
-/* el chat del entrenador puede usar el servidor de la app (con cuenta); el resto de funciones de IA, no */
+/* con cuenta, la IA (chat, alimentos, fotos) usa el servidor de la app; solo el chat envía la pregunta a la memoria */
 async function aiChatSample() { const s = await aiSample(true); if (s) return s; try { if (typeof sbOk === 'function' && sbOk() && sbSess()) return apiSample('chat'); } catch (e) { } return null; }
 async function aiSample(noProxy) {
   try { if (typeof claude !== 'undefined' && claude && claude.use) { const s = await claude.use('sample'); if (s) return s; } } catch (e) { }

@@ -34,11 +34,14 @@ async function newFoodFlow(name) {
         busy = true; draw();
         try {
           const o = await sample.json(`Estima los valores nutricionales medios por 100 g (sólidos) o por 100 ml (líquidos) de este alimento o bebida, tal como se vende o se consume en España: "${name.trim()}". Si es un producto de una marca concreta, usa lo que sepas de él o un valor medio de su categoría. Responde SOLO con JSON: {"n":"nombre claro en español","cat":"Proteínas|Legumbres|Cereales y féculas|Frutas|Verduras|Grasas y frutos secos|Lácteos y alternativas|Bebidas|Otros","k":0,"p":0,"c":0,"f":0,"unit":{"n":"ración habitual con su cantidad, p. ej. vaso (200 ml)","g":0},"gluten":false,"lactose":false,"chocolate":false,"note":"una frase sobre la suposición"}`, { modelTier: 'quick' });
-          if (!o || !(+o.k >= 0) || !o.n) throw 0;
+          if (!o || !(+o.k >= 0) || !o.n) throw new Error('respuesta sin valores');
           const cats = [...new Set([...FOODS.map(x => x.cat), 'Otros'])];
           const pre = { n: String(o.n), cat: cats.includes(o.cat) ? o.cat : 'Otros', k: Math.round(+o.k), p: +(+o.p || 0).toFixed(1), c: +(+o.c || 0).toFixed(1), f: +(+o.f || 0).toFixed(1), unit: o.unit && +o.unit.g > 0 ? { n: String(o.unit.n || 'unidad'), g: +o.unit.g } : null, flags: { gluten: !!o.gluten, lactose: !!o.lactose, chocolate: !!o.chocolate }, approx: true, note: String(o.note || '') };
           m.close(); done = true; res(await foodForm(null, pre));
-        } catch (er) { busy = false; draw(er && er.code === 'not_granted' ? 'Necesito tu permiso para que Claude lo estime.' : 'No he podido estimarlo. Rellénalo a mano.'); }
+        } catch (er) {
+          /* respaldo: si la IA no responde, busca el alimento en Open Food Facts (datos reales por 100 g) */
+          try { const L = (await offFetch(name.trim())).map(offToFood).filter(Boolean); if (L.length) { const f = L[0]; m.close(); done = true; res(await foodForm(null, { n: name.trim(), cat: 'Otros', k: f.k, p: f.p, c: f.c, f: f.f, unit: f.unit, flags: f.flags, approx: true, note: 'La IA no ha respondido. Valores de «' + f.n + '» en Open Food Facts: revísalos.' })); return; } } catch (e2) { }
+          busy = false; draw('No he podido estimarlo' + (er && er.message ? ' (' + String(er.message).slice(0, 140) + ')' : '') + '. Rellénalo a mano.'); }
       }
     });
     draw();
