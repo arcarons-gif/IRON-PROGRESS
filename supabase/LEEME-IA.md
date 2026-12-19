@@ -1,3 +1,21 @@
+# CAMBIAR LA IA A OPENAI (ChatGPT API)
+
+Importante: una suscripción de ChatGPT (Plus, etc.) NO incluye la API. La API se factura aparte, con saldo en platform.openai.com. Tu clave de la API es distinta de tu cuenta de ChatGPT.
+
+1. Entra en https://platform.openai.com → API keys → **Create new secret key**. Copia la clave (empieza por `sk-`). No la pegues en el chat con nadie.
+2. En platform.openai.com → Billing: añade saldo y activa un **límite mensual de gasto** (Limits). Empieza con poco.
+3. En Supabase → Edge Functions → **Secrets**, añade:
+   - `OPENAI_API_KEY` = tu clave de OpenAI.
+   - (opcional) `AI_MODEL` = modelo a usar. Por defecto usa `gpt-5.4-mini`; el más barato es `gpt-5.4-nano`. Cambiarlo no requiere tocar código.
+   - (opcional) `OPENAI_REASONING` = `low` si las respuestas tardan o salen vacías con modelos que razonan.
+4. En Edge Functions → `ai-chat` → **Deploy** con el nuevo `supabase/functions/ai-chat/index.ts` (pega su contenido y despliega).
+5. Prueba el chat y "Que lo estime Claude" en un alimento nuevo.
+
+Si algún día quieres volver a Anthropic: pon el secreto `AI_PROVIDER` = `anthropic` y vuelve a desplegar (o borra `OPENAI_API_KEY`).
+Cuando todo funcione puedes borrar el secreto `ANTHROPIC_API_KEY`.
+
+---
+
 # Entrenador con IA — configuración del servidor (5 pasos, sin instalar nada)
 
 Qué hace: el chat del entrenador funciona para cualquier usuario con cuenta, sin que tenga clave propia.
@@ -66,5 +84,5 @@ No hay que tocar los secretos.
 Table Editor → `ai_faq`: columnas `q`, `a`, `hits` (veces servida), `up`, `down`.
 Para retirar una: pon `approved` = false. Puedes editar `a` para corregirla.
 
-## Límite de gasto de Anthropic
-console.anthropic.com → Configuración → Límites → límite mensual de gasto. No actives la recarga automática al principio.
+## Límite de gasto
+En el proveedor que uses (OpenAI: platform.openai.com → Billing → Limits; Anthropic: console.anthropic.com → Configuración → Límites) pon un límite mensual. No actives la recarga automática al principio.

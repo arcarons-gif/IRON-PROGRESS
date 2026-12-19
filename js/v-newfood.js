@@ -20,7 +20,7 @@ async function newFoodFlow(name) {
     const finish = v => { if (done) return; done = true; m.close(); res(v); };
     const draw = (msg) => {
       m.el.innerHTML = `<div class="grab"></div><h2>Alimento nuevo</h2><div class="field"><label>¿Qué es?</label><input id="nfn" value="${esc(name)}" placeholder="Ej.: café con leche, zumo de piña, albóndigas…" autocomplete="off"></div>
-      <button class="btn primary big block" data-k="est" ${busy ? 'disabled' : ''}>${busy ? 'Calculando…' : icon('bolt', 'sm') + ' Que lo estime Claude'}</button>
+      <button class="btn primary big block" data-k="est" ${busy ? 'disabled' : ''}>${busy ? 'Calculando…' : icon('bolt', 'sm') + ' Que lo estime la IA'}</button>
       ${msg ? `<div class="small amber" style="margin-top:8px">${esc(msg)}</div>` : ''}<button class="btn block" data-k="manual" style="margin-top:8px">Rellenarlo a mano</button><button class="btn ghost block" data-k="x" style="margin-top:8px">Cancelar</button>
       <div class="small faint" style="margin-top:8px">Te enseño los valores antes de guardar para que los revises.</div>`;
       m.el.querySelector('#nfn').addEventListener('input', e => { name = e.target.value; });
