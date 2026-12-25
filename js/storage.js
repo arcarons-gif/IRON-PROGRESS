@@ -21,6 +21,22 @@ const idb = (() => {
   });
   return {
     open,
+    async replaceSnapshot(shards, photos) {
+      if (!this.ok) throw new Error('Almacenamiento persistente no disponible');
+      return new Promise((resolve, reject) => {
+        const t = db.transaction(['kv', 'photos'], 'readwrite');
+        t.oncomplete = () => resolve();
+        t.onabort = () => reject(t.error || new Error('Restauración cancelada'));
+        t.onerror = () => {};
+        try {
+          const kv = t.objectStore('kv'), ps = t.objectStore('photos');
+          kv.clear(); ps.clear();
+          kv.put(Object.keys(shards), 'shards');
+          for (const [name, rec] of Object.entries(shards)) kv.put(rec, 'shard:' + name);
+          for (const p of photos) ps.put(p, p.id);
+        } catch (e) { try { t.abort(); } catch (_) {} reject(e); }
+      });
+    },
     get ok() { return ok && !!db; },
     async get(store, key) { if (!this.ok) return mem[store][key]; return tx(store, 'readonly', s => s.get(key)); },
     async set(store, key, val) { if (!this.ok) { mem[store][key] = val; return; } return tx(store, 'readwrite', s => s.put(val, key)); },
@@ -208,10 +224,30 @@ function validateBackup(obj) {
 }
 async function restoreBackup(obj) {
   const st = validateBackup(obj);
-  await idb.clear('kv'); await idb.clear('photos');
-  S = fillDefaults(JSON.parse(JSON.stringify(st))); S.profile.initDone = true; applyExData();
-  S.photosMeta = [];
-  for (const p of (obj.photos || [])) { if (p && p.id && p.data) { await idb.set('photos', p.id, { id: p.id, date: p.date, view: p.view, data: p.data }); S.photosMeta.push({ id: p.id, date: p.date, view: p.view }); } }
-  Store.localTs = {}; allShardNames().forEach(n => { Store.dirty.add(n); Store.cloudDirty.add(n); });
-  await Store.flushLocal(); Store.flushCloud();
+  const next = fillDefaults(JSON.parse(JSON.stringify(st)));
+  next.profile.initDone = true;
+  if (obj.photos !== undefined && !Array.isArray(obj.photos)) throw new Error('Formato de fotos no válido');
+  const photos = [], ids = new Set();
+  for (const p of (obj.photos || [])) {
+    if (!p || typeof p.id !== 'string' || !p.id || typeof p.data !== 'string' || !p.data || ids.has(p.id)) throw new Error('Foto no válida o duplicada');
+    ids.add(p.id); photos.push({ id: p.id, date: p.date, view: p.view, data: p.data });
+  }
+  if ((next.photosMeta || []).some(p => !ids.has(p.id))) throw new Error('Copia incompleta: faltan fotografías');
+  next.photosMeta = photos.map(({id,date,view}) => ({id,date,view}));
+  if (!idb.ok) throw new Error('Almacenamiento persistente no disponible');
+  if (Store.busy) throw new Error('Sincronización en curso; vuelve a intentarlo');
+  const previous = S, shards = {}, ts = Date.now();
+  // Build a detached snapshot synchronously, without exposing it across awaits.
+  try {
+    S = next;
+    for (const n of allShardNames()) shards[n] = { ts, data: JSON.parse(JSON.stringify(buildShard(n))) };
+  } finally { S = previous; }
+  // Existing data remains intact if the transaction aborts.
+  await idb.replaceSnapshot(shards, photos);
+  S = next;
+  applyExData();
+  Store.localTs = Object.fromEntries(Object.keys(shards).map(n => [n, ts]));
+  Store.dirty.clear();
+  // Do not automatically overwrite remote history with an imported snapshot.
+  Store.cloudDirty.clear();
 }
