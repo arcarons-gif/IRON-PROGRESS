@@ -125,17 +125,17 @@ const Store = {
     const names = [...this.dirty]; this.dirty.clear();
     for (const n of names) {
       const rec = { ts: Date.now(), data: buildShard(n) }; this.localTs[n] = rec.ts;
-      try { await idb.set('kv', 'shard:' + n, rec); } catch (e) { console.warn('IDB', e); }
+      try { await idb.set('kv', 'shard:' + n, rec); } catch (e) { this.dirty.add(n); this.lastError = String(e); console.warn('IDB', e); }
     }
     try { await idb.set('kv', 'shards', allShardNames()); } catch (e) { }
-    this.lastSave = Date.now();
+    if (!this.dirty.size && idb.ok) { this.lastSave = Date.now(); this.lastError = null; } else if (!idb.ok) { this.lastError = 'Almacenamiento temporal: exporta una copia'; }
   },
   async flushCloud() {
     if (Cloud.state !== 'ok' || this.busy) { if (this.busy) { clearTimeout(this.tCloud); this.tCloud = setTimeout(() => this.flushCloud(), 1500); } return; }
     this.busy = true;
     try {
       const names = [...this.cloudDirty]; this.cloudDirty.clear();
-      for (const n of names) { try { await cloudWrite(n, { ts: this.localTs[n] || Date.now(), data: buildShard(n) }); Cloud.last = Date.now(); } catch (e) { Cloud.state = 'error'; Cloud.msg = 'Error al guardar en la nube: ' + (e && e.message || e); this.cloudDirty.add(n); break; } }
+      for (const n of names) { try { await cloudWrite(n, { ts: this.localTs[n] || Date.now(), data: buildShard(n) }); Cloud.last = Date.now(); } catch (e) { Cloud.state = 'error'; Cloud.msg = 'Error al guardar en la nube: ' + (e && e.message || e); for (const pending of names.slice(names.indexOf(n))) this.cloudDirty.add(pending); break; } }
     } finally { this.busy = false; }
   },
   async flushNow() { clearTimeout(this.tLocal); await this.flushLocal(); },
