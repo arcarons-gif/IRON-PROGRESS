@@ -32,9 +32,11 @@ function dayKind(d) {
   return legs >= 3 ? { k: 'pierna', name: nm, f: 1.06, ids } : { k: 'fuerza', name: nm, f: 1, ids };
 }
 function dayTarget(d) {
-  const st = S.settings, kd = dayKind(d), k = Math.round(st.kcal * kd.f / 10) * 10;
+  const st = S.settings, kd = dayKind(d), baseline = Math.round(st.kcal * kd.f / 10) * 10;
+  const mode = Lifestyle.resolve(d, S.wellness?.periods || [], baseline);
+  const k = mode.targetKcal >= 4 * st.p + 9 * Math.round(st.f * (kd.k === 'descanso' ? 0.95 : 1)) ? mode.targetKcal : baseline;
   const p = st.p, f = Math.round(st.f * (kd.k === 'descanso' ? 0.95 : 1)), c = Math.max(0, Math.round((k - 4 * p - 9 * f) / 4));
-  return { kind: kd, k, p, c, f };
+  return { kind: kd, k, p, c, f, lifestyle: mode.mode, targetNeedsReview: mode.requiresReview || k !== mode.targetKcal };
 }
 function genPool(ids, meal, role, d, seedKey) {
   const fm = foodMapNow();
