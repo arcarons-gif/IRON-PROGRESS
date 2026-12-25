@@ -49,6 +49,7 @@ const idb = (() => {
 /* ---------- fragmentos (shards) ---------- */
 const shardName = (kind, date) => kind === 'sess' || kind === 'food' ? `${kind}-${date.slice(0, 7)}` : kind === 'daily' ? `daily-${date.slice(0, 4)}` : kind;
 function buildShard(name) {
+  if (name === 'wellness') return { wellness: S.wellness || { diary: [], periods: [], health: [], labs: [] } };
   if (name === 'core') { const o = {}; CORE_KEYS.forEach(k => o[k] = S[k]); return o; }
   if (name === 'body') return { body: S.body };
   if (name === 'active') return { active: S.active };
@@ -59,6 +60,7 @@ function buildShard(name) {
 }
 function applyShard(name, data) {
   if (!data) return;
+  if (name === 'wellness') { if (data.wellness) S.wellness = data.wellness; return; }
   if (name === 'core') CORE_KEYS.forEach(k => { if (data[k] !== undefined) S[k] = data[k]; });
   else if (name === 'body') S.body = data.body || [];
   else if (name === 'active') S.active = data.active || null;
@@ -68,12 +70,14 @@ function applyShard(name, data) {
 }
 function allShardNames() {
   const n = new Set(['core', 'body', 'active']);
+  if (S.wellness) n.add('wellness');
   S.sessions.forEach(s => n.add(shardName('sess', s.date)));
   Object.keys(S.food).forEach(d => n.add(shardName('food', d)));
   Object.keys(S.daily).forEach(d => n.add(shardName('daily', d)));
   return [...n];
 }
 function fillDefaults(st) {
+  if (st.wellness === undefined) st.wellness = { diary: [], periods: [], health: [], labs: [] };
   const d = defaultState();
   for (const k in d) {
     if (st[k] === undefined) st[k] = d[k];
