@@ -1,0 +1,17 @@
+/* Initial wellness UI; existing training and nutrition views remain unchanged. */
+(function(){
+const modes={routine:'Rutina',vacation:'Vacaciones',leisure:'Ocio',travel:'Viaje',work:'Trabajo intenso',recovery:'Recuperación'};
+const kinds={note:'Nota',mood:'Estado de ánimo',drink:'Bebida',sleep:'Sueño',activity:'Actividad',symptom:'Síntoma',habit:'Hábito'};
+const options=o=>Object.entries(o).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('');
+const w=()=>S.wellness||(S.wellness={diary:[],periods:[],health:[],labs:[]});
+const val=id=>document.getElementById(id).value;
+const save=async()=>{Store.touch('wellness');await Store.flushNow();if(Store.lastError||!idb.ok)throw Error('No se ha confirmado el guardado persistente. Exporta una copia.');render();};
+V.wellness=function(){
+const data=w();
+return '<div class="screen">'+backHead('Mi diario','Bienestar')+'<div class="card"><h3>Nuevo registro</h3><label>Tipo<select id="wd-kind">'+options(kinds)+'</select></label><label>Nota<textarea id="wd-note"></textarea></label><label>Ánimo (1–5, solo para ánimo)<input id="wd-mood" type="number" min="1" max="5" value="3"></label><label>Volumen ml (solo bebidas)<input id="wd-ml" type="number" min="0"></label><label>Alcohol % (solo bebidas)<input id="wd-abv" type="number" min="0" max="100" value="0"></label><button class="btn primary block" data-act="wellnessAdd">Guardar registro</button></div><div class="card"><h3>Periodos especiales</h3><label>Modo<select id="wp-mode">'+options(modes)+'</select></label><label>Desde<input id="wp-start" type="date" value="'+today()+'"></label><label>Hasta<input id="wp-end" type="date" value="'+today()+'"></label><label>Objetivo temporal kcal (opcional)<input id="wp-kcal" type="number" min="1"></label><button class="btn block" data-act="wellnessPeriod">Guardar periodo</button><p class="small muted">Por ahora no modifica los objetivos de nutrición.</p>'+data.periods.map(p=>'<p>'+esc(modes[p.mode]||p.mode)+' · '+esc(p.start)+' / '+esc(p.end)+'</p>').join('')+'</div><div class="card"><h3>Historial</h3>'+data.diary.slice().reverse().map(r=>'<p><b>'+esc(kinds[r.kind]||r.kind)+'</b> · '+esc(r.at.slice(0,10))+'<br>'+esc(r.note)+(r.kind==='drink'?' · '+r.grams.toFixed(1)+' g alcohol':'')+'</p>').join('')+'</div></div>';
+};
+ACT.wellnessOpen=()=>navTo({name:'wellness'});
+ACT.wellnessAdd=async()=>{const kind=val('wd-kind');if(kind==='drink'&&!val('wd-ml'))throw Error('Indica el volumen');w().diary=PersonalDiary.append(w().diary,{id:uid(),kind,at:new Date().toISOString(),note:val('wd-note'),rating:Number(val('wd-mood')),volumeMl:Number(val('wd-ml')),abv:Number(val('wd-abv'))});await save();};
+ACT.wellnessPeriod=async()=>{const p=Lifestyle.period({mode:val('wp-mode'),start:val('wp-start'),end:val('wp-end'),targetKcal:val('wp-kcal')?Number(val('wp-kcal')):null});if(w().periods.some(x=>x.start<=p.end&&p.start<=x.end))throw Error('El periodo coincide con otro existente');w().periods=[...w().periods,p];await save();};
+const home=V.home;V.home=function(){const raw=home.apply(this,arguments);const t=document.createElement('template');t.innerHTML=raw;const screen=t.content.querySelector('.screen');if(!screen)return raw;const button=document.createElement('button');button.className='btn block';button.dataset.act='wellnessOpen';button.textContent='Mi diario y modos de vida';screen.insertBefore(button,screen.children[1]||null);return t.innerHTML;};
+})();
