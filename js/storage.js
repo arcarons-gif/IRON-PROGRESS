@@ -121,7 +121,7 @@ const Store = {
   dirty: new Set(), cloudDirty: new Set(), tLocal: null, tCloud: null, busy: false, localTs: {},
   touch(kind, date) {
     const name = date || ['core', 'body', 'active'].includes(kind) ? shardName(kind, date) : kind;
-    this.dirty.add(name); this.cloudDirty.add(name);
+    this.dirty.add(name); if (name !== 'wellness') this.cloudDirty.add(name);
     clearTimeout(this.tLocal); this.tLocal = setTimeout(() => this.flushLocal(), kind === 'active' ? 80 : 400);
     clearTimeout(this.tCloud); this.tCloud = setTimeout(() => this.flushCloud(), 2500);
   },
@@ -139,7 +139,7 @@ const Store = {
     this.busy = true;
     try {
       const names = [...this.cloudDirty]; this.cloudDirty.clear();
-      for (const n of names) { try { await cloudWrite(n, { ts: this.localTs[n] || Date.now(), data: buildShard(n) }); Cloud.last = Date.now(); } catch (e) { Cloud.state = 'error'; Cloud.msg = 'Error al guardar en la nube: ' + (e && e.message || e); for (const pending of names.slice(names.indexOf(n))) this.cloudDirty.add(pending); break; } }
+      for (const n of names) { if (n === 'wellness') continue; try { await cloudWrite(n, { ts: this.localTs[n] || Date.now(), data: buildShard(n) }); Cloud.last = Date.now(); } catch (e) { Cloud.state = 'error'; Cloud.msg = 'Error al guardar en la nube: ' + (e && e.message || e); for (const pending of names.slice(names.indexOf(n))) this.cloudDirty.add(pending); break; } }
     } finally { this.busy = false; }
   },
   async flushNow() { clearTimeout(this.tLocal); await this.flushLocal(); },
