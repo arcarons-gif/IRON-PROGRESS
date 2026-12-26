@@ -252,7 +252,12 @@ const Photos = {
 async function makeBackup(withPhotos = true) {
   await Store.flushNow();
   const st = JSON.parse(JSON.stringify(S));
-  return JSON.stringify({ app: 'IRON PROGRESS', version: 1, exported: new Date().toISOString(), state: st, photos: withPhotos ? await Photos.all() : [] });
+  const photos = withPhotos ? await Photos.all() : [];
+  if (withPhotos) {
+    const ids = new Set(photos.map(p => p.id));
+    if ((st.photosMeta || []).some(p => !ids.has(p.id))) throw new Error('No se puede exportar una copia completa: faltan fotografías');
+  }
+  return JSON.stringify({ app: 'IRON PROGRESS', version: 1, exported: new Date().toISOString(), state: st, photos });
 }
 function validateBackup(obj) {
   if (!obj || obj.app !== 'IRON PROGRESS' || !obj.state) throw new Error('El archivo no es una copia de IRON PROGRESS');
