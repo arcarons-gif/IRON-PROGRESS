@@ -147,7 +147,10 @@ const Store = {
     await idb.open();
     let st = null; const local = {};
     try {
-      const names = await idb.get('kv', 'shards');
+      const indexed = await idb.get('kv', 'shards');
+      // Recover committed shards even if a previous save failed to update the manifest.
+      const keys = await idb.keys('kv');
+      const names = [...new Set([...(Array.isArray(indexed) ? indexed : []), ...keys.filter(k => typeof k === 'string' && k.startsWith('shard:')).map(k => k.slice(6))])];
       if (names && names.length) {
         for (const n of names) { const r = await idb.get('kv', 'shard:' + n); if (r) local[n] = r; }
       }
