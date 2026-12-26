@@ -251,6 +251,8 @@ const Photos = {
 /* ---------- copia de seguridad ---------- */
 async function makeBackup(withPhotos = true) {
   await Store.flushNow();
+  // A full backup must not silently omit a failed pending write.
+  if (withPhotos && idb.ok && (Store.dirty.size || Store.lastError)) throw new Error('No se puede exportar una copia completa: guardado local pendiente o fallido');
   const st = JSON.parse(JSON.stringify(S));
   const photos = withPhotos ? await Photos.all() : [];
   if (withPhotos) {
