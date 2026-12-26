@@ -172,11 +172,13 @@ const Store = {
     try {
       const remote = await cloudReadAll();
       for (const n in remote) {
+        // Preserve local-only wellness and unsaved local edits during remote sync.
+        if (n === 'wellness' || this.dirty.has(n) || this.cloudDirty.has(n)) continue;
         const lt = this.localTs[n] || 0;
         if (remote[n].ts > lt + 500) { applyShard(n, remote[n].data); this.localTs[n] = remote[n].ts; try { await idb.set('kv', 'shard:' + n, remote[n]); } catch (e) { } changed = true; }
         else if (lt > remote[n].ts + 500) this.cloudDirty.add(n);
       }
-      for (const n of allShardNames()) if (!remote[n] && this.localTs[n]) this.cloudDirty.add(n);
+      for (const n of allShardNames()) if (n !== 'wellness' && !remote[n] && this.localTs[n]) this.cloudDirty.add(n);
       if (changed) { fillDefaults(S); applyExData(); try { await idb.set('kv', 'shards', allShardNames()); } catch (e) { } }
       this.flushCloud();
       Cloud.last = Date.now();
