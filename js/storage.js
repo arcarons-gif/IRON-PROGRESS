@@ -21,6 +21,24 @@ const idb = (() => {
   });
   return {
     open,
+    async writeShards(shards, names) {
+      if (!this.ok) {
+        for (const [name, rec] of Object.entries(shards)) mem.kv['shard:' + name] = rec;
+        mem.kv.shards = names;
+        return;
+      }
+      return new Promise((resolve, reject) => {
+        const t = db.transaction('kv', 'readwrite');
+        t.oncomplete = () => resolve();
+        t.onabort = () => reject(t.error || new Error('Guardado cancelado'));
+        t.onerror = () => {};
+        try {
+          const kv = t.objectStore('kv');
+          for (const [name, rec] of Object.entries(shards)) kv.put(rec, 'shard:' + name);
+          kv.put(names, 'shards');
+        } catch (e) { try { t.abort(); } catch (_) {} reject(e); }
+      });
+    },
     async replaceSnapshot(shards, photos) {
       if (!this.ok) throw new Error('Almacenamiento persistente no disponible');
       return new Promise((resolve, reject) => {
@@ -126,13 +144,25 @@ const Store = {
     clearTimeout(this.tCloud); this.tCloud = setTimeout(() => this.flushCloud(), 2500);
   },
   async flushLocal() {
-    const names = [...this.dirty]; this.dirty.clear();
-    for (const n of names) {
-      const rec = { ts: Date.now(), data: buildShard(n) }; this.localTs[n] = rec.ts;
-      try { await idb.set('kv', 'shard:' + n, rec); } catch (e) { this.dirty.add(n); this.lastError = String(e); console.warn('IDB', e); }
-    }
-    try { await idb.set('kv', 'shards', allShardNames()); } catch (e) { }
-    if (!this.dirty.size && idb.ok) { this.lastSave = Date.now(); this.lastError = null; } else if (!idb.ok) { this.lastError = 'Almacenamiento temporal: exporta una copia'; }
+    if (this.localPending) { await this.localPending; return this.flushLocal(); }
+    const names = [...this.dirty];
+    if (!names.length) return;
+    this.dirty.clear();
+    const run = async () => {
+      try {
+        const records = {}, ts = Date.now();
+        for (const n of names) records[n] = { ts, data: JSON.parse(JSON.stringify(buildShard(n))) };
+        await idb.writeShards(records, allShardNames());
+        for (const n of names) this.localTs[n] = ts;
+        if (!this.dirty.size && idb.ok) { this.lastSave = Date.now(); this.lastError = null; }
+        else if (!idb.ok) this.lastError = 'Almacenamiento temporal: exporta una copia';
+      } catch (e) {
+        for (const n of names) this.dirty.add(n);
+        this.lastError = String(e); console.warn('IDB', e);
+      }
+    };
+    this.localPending = run();
+    try { await this.localPending; } finally { this.localPending = null; }
   },
   async flushCloud() {
     if (Cloud.state !== 'ok' || this.busy) { if (this.busy) { clearTimeout(this.tCloud); this.tCloud = setTimeout(() => this.flushCloud(), 1500); } return; }
@@ -244,7 +274,7 @@ async function restoreBackup(obj) {
   if ((next.photosMeta || []).some(p => !ids.has(p.id))) throw new Error('Copia incompleta: faltan fotografías');
   next.photosMeta = photos.map(({id,date,view}) => ({id,date,view}));
   if (!idb.ok) throw new Error('Almacenamiento persistente no disponible');
-  if (Store.busy) throw new Error('Sincronización en curso; vuelve a intentarlo');
+  if (Store.busy || Store.localPending) throw new Error('Sincronización en curso; vuelve a intentarlo');
   const previous = S, shards = {}, ts = Date.now();
   // Build a detached snapshot synchronously, without exposing it across awaits.
   try {
