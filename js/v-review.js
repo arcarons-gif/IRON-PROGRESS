@@ -134,7 +134,7 @@ function ejReview() {
   return h;
 }
 ACT.copyPlan = async () => {
-  let t = 'IRON PROGRESS — Programa\n\n';
+  let t = 'ENTRENIX — Programa\n\n';
   S.plan.forEach(d => { t += `${d.name}${d.focus ? ' (' + d.focus + ')' : ''}\n`; d.items.forEach((it, i) => { const ex = exOf(it.ex); t += `${i + 1}. ${ex ? ex.n : it.ex}: ${it.sets} × ${it.rmin}-${it.rmax}${ex && ex.load.uni ? ' por lado' : ''}, descanso ${it.rest} s\n`; }); t += '\n'; });
   t += 'Semana tipo: ' + DAYS.map((d, i) => `${d}: ${S.schedule.weekly[i] && dayOf(S.schedule.weekly[i]) ? dayOf(S.schedule.weekly[i]).name : 'descanso'}`).join(' · ') + '\n';
   try { await navigator.clipboard.writeText(t); toast('Programa copiado', 'ok'); } catch (e) { saveFile('programa.txt', t, 'text/plain'); }

@@ -110,7 +110,7 @@ V.live = function () {
     h += `<div class="sug"><div class="art">${exAnim(def)}</div><div class="grow"><div class="small faint">Peso sugerido</div><div class="bn">${nf(sug, 2)} <span class="small muted">kg${def.load.uni ? '/lado' : ''}</span></div>${e.last && e.last.length ? `<div class="small muted" style="margin-top:4px">Última vez: ${e.last.slice(0, 3).map(s => nf(s.w, 2) + '×' + s.reps).join(' · ')}</div>` : '<div class="small muted" style="margin-top:4px">Sin historial: empieza ligero.</div>'}${inc ? `<button class="btn sm primary" style="margin-top:6px" data-act="applyRec">Subir a ${nf(e.rec.w, 2)} kg</button>` : ''}</div></div>
     <details style="margin-top:8px"><summary class="small faint" style="cursor:pointer">¿Por qué este peso?</summary><div class="hint ${cls} small" style="margin-top:6px">${esc(e.rec.text || '')}</div></details>`;
     let wn = 0; const firstUndone = e.sets.findIndex(s => !s.done);
-    e.sets.forEach((s, i) => { if (s.type !== 'warm') wn++; const r = setRow(e, def, s, i, s.type === 'warm' ? 'C' : wn, cfg); h += i === firstUndone ? r.replace('class="set ', 'class="set cur ') : r; });
+    e.sets.forEach((s, i) => { if (s.type !== 'warm' && s.type !== 'drop') wn++; const r = setRow(e, def, s, i, s.type === 'warm' ? 'C' : s.type === 'drop' ? 'D' : s.type === 'fail' ? 'F' : wn, cfg); h += i === firstUndone ? r.replace('class="set ', 'class="set cur ') : r; });
     h += `<div class="row" style="margin-top:10px"><button class="btn grow" data-act="addSet">${icon('plus', 'sm')} Serie</button><button class="btn grow" data-act="addWarm">${icon('plus', 'sm')} Calentamiento</button></div>`;
     if (e.note) h += `<div class="small muted" style="margin-top:10px">📝 ${esc(e.note)}</div>`;
   }

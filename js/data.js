@@ -6,6 +6,11 @@ const PHASES = [
   { from: 9, to: 12, name: 'Consolidación de hipertrofia', sets: null, rir: '1-2', rirMin: 1, desc: 'Mantén el RIR 1-2 y vigila la fatiga; valora una semana de descarga si el rendimiento cae.' }
 ];
 const MEALS = [['desayuno', 'Desayuno'], ['media', 'Media mañana'], ['comida', 'Comida'], ['merienda', 'Merienda'], ['cena', 'Cena']];
+/* Franja de comida según la hora (cuando se sube una foto o se añade algo «ahora»):
+   08:00–10:59 desayuno · 11:00–12:59 media mañana · 13:00–14:59 comida · 15:00–16:59 merienda · 17:00–22:00 cena.
+   Antes de las 8 cuenta como desayuno y después de las 22:00 como cena. */
+const mealByHour = (dt = new Date()) => { const m = dt.getHours() * 60 + dt.getMinutes(); return m < 660 ? 'desayuno' : m < 780 ? 'media' : m < 900 ? 'comida' : m < 1020 ? 'merienda' : 'cena'; };
+const mealNow = () => (typeof UI !== 'undefined' && UI.mealPick && Date.now() - UI.mealPick.t < 300000) ? UI.mealPick.k : mealByHour();
 const DIFFS = [['facil', 'Fácil'], ['adecuada', 'Adecuada'], ['dura', 'Dura'], ['limite', 'Al límite']];
 
 function defaultEquipment() {

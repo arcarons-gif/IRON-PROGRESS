@@ -21,6 +21,22 @@ const idb = (() => {
   });
   return {
     open,
+    async replaceSnapshot(shards, photos) {
+      if (!this.ok) throw new Error('Almacenamiento persistente no disponible');
+      return new Promise((resolve, reject) => {
+        const t = db.transaction(['kv', 'photos'], 'readwrite');
+        t.oncomplete = () => resolve();
+        t.onabort = () => reject(t.error || new Error('Restauración cancelada'));
+        t.onerror = () => {};
+        try {
+          const kv = t.objectStore('kv'), ps = t.objectStore('photos');
+          kv.clear(); ps.clear();
+          kv.put(Object.keys(shards), 'shards');
+          for (const [name, rec] of Object.entries(shards)) kv.put(rec, 'shard:' + name);
+          for (const p of photos) ps.put(p, p.id);
+        } catch (e) { try { t.abort(); } catch (_) {} reject(e); }
+      });
+    },
     get ok() { return ok && !!db; },
     async get(store, key) { if (!this.ok) return mem[store][key]; return tx(store, 'readonly', s => s.get(key)); },
     async set(store, key, val) { if (!this.ok) { mem[store][key] = val; return; } return tx(store, 'readwrite', s => s.put(val, key)); },
@@ -33,6 +49,7 @@ const idb = (() => {
 /* ---------- fragmentos (shards) ---------- */
 const shardName = (kind, date) => kind === 'sess' || kind === 'food' ? `${kind}-${date.slice(0, 7)}` : kind === 'daily' ? `daily-${date.slice(0, 4)}` : kind;
 function buildShard(name) {
+  if (name === 'wellness') return { wellness: S.wellness || { diary: [], periods: [], health: [], labs: [] } };
   if (name === 'core') { const o = {}; CORE_KEYS.forEach(k => o[k] = S[k]); return o; }
   if (name === 'body') return { body: S.body };
   if (name === 'active') return { active: S.active };
@@ -43,6 +60,7 @@ function buildShard(name) {
 }
 function applyShard(name, data) {
   if (!data) return;
+  if (name === 'wellness') { if (data.wellness) S.wellness = data.wellness; return; }
   if (name === 'core') CORE_KEYS.forEach(k => { if (data[k] !== undefined) S[k] = data[k]; });
   else if (name === 'body') S.body = data.body || [];
   else if (name === 'active') S.active = data.active || null;
@@ -52,12 +70,14 @@ function applyShard(name, data) {
 }
 function allShardNames() {
   const n = new Set(['core', 'body', 'active']);
+  if (S.wellness) n.add('wellness');
   S.sessions.forEach(s => n.add(shardName('sess', s.date)));
   Object.keys(S.food).forEach(d => n.add(shardName('food', d)));
   Object.keys(S.daily).forEach(d => n.add(shardName('daily', d)));
   return [...n];
 }
 function fillDefaults(st) {
+  if (st.wellness === undefined) st.wellness = { diary: [], periods: [], health: [], labs: [] };
   const d = defaultState();
   for (const k in d) {
     if (st[k] === undefined) st[k] = d[k];
@@ -101,7 +121,7 @@ const Store = {
   dirty: new Set(), cloudDirty: new Set(), tLocal: null, tCloud: null, busy: false, localTs: {},
   touch(kind, date) {
     const name = date || ['core', 'body', 'active'].includes(kind) ? shardName(kind, date) : kind;
-    this.dirty.add(name); this.cloudDirty.add(name);
+    this.dirty.add(name); if (name !== 'wellness') this.cloudDirty.add(name);
     clearTimeout(this.tLocal); this.tLocal = setTimeout(() => this.flushLocal(), kind === 'active' ? 80 : 400);
     clearTimeout(this.tCloud); this.tCloud = setTimeout(() => this.flushCloud(), 2500);
   },
@@ -109,17 +129,17 @@ const Store = {
     const names = [...this.dirty]; this.dirty.clear();
     for (const n of names) {
       const rec = { ts: Date.now(), data: buildShard(n) }; this.localTs[n] = rec.ts;
-      try { await idb.set('kv', 'shard:' + n, rec); } catch (e) { console.warn('IDB', e); }
+      try { await idb.set('kv', 'shard:' + n, rec); } catch (e) { this.dirty.add(n); this.lastError = String(e); console.warn('IDB', e); }
     }
     try { await idb.set('kv', 'shards', allShardNames()); } catch (e) { }
-    this.lastSave = Date.now();
+    if (!this.dirty.size && idb.ok) { this.lastSave = Date.now(); this.lastError = null; } else if (!idb.ok) { this.lastError = 'Almacenamiento temporal: exporta una copia'; }
   },
   async flushCloud() {
     if (Cloud.state !== 'ok' || this.busy) { if (this.busy) { clearTimeout(this.tCloud); this.tCloud = setTimeout(() => this.flushCloud(), 1500); } return; }
     this.busy = true;
     try {
       const names = [...this.cloudDirty]; this.cloudDirty.clear();
-      for (const n of names) { try { await cloudWrite(n, { ts: this.localTs[n] || Date.now(), data: buildShard(n) }); Cloud.last = Date.now(); } catch (e) { Cloud.state = 'error'; Cloud.msg = 'Error al guardar en la nube: ' + (e && e.message || e); this.cloudDirty.add(n); break; } }
+      for (const n of names) { if (n === 'wellness') continue; try { await cloudWrite(n, { ts: this.localTs[n] || Date.now(), data: buildShard(n) }); Cloud.last = Date.now(); } catch (e) { Cloud.state = 'error'; Cloud.msg = 'Error al guardar en la nube: ' + (e && e.message || e); for (const pending of names.slice(names.indexOf(n))) this.cloudDirty.add(pending); break; } }
     } finally { this.busy = false; }
   },
   async flushNow() { clearTimeout(this.tLocal); await this.flushLocal(); },
@@ -194,13 +214,25 @@ const Photos = {
 };
 
 /* ---------- copia de seguridad ---------- */
+const BACKUP_VERSION = 2;
+async function sha256Hex(txt) {
+  try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); } catch (e) { return null; }
+}
 async function makeBackup(withPhotos = true) {
   await Store.flushNow();
-  const st = JSON.parse(JSON.stringify(S));
-  return JSON.stringify({ app: 'IRON PROGRESS', version: 1, exported: new Date().toISOString(), state: st, photos: withPhotos ? await Photos.all() : [] });
+  const st = JSON.parse(JSON.stringify(S)), photos = withPhotos ? await Photos.all() : [];
+  const body = JSON.stringify({ state: st, photos: photos.map(p => [p.id, p.data.length]) });
+  const counts = { sessions: (st.sessions || []).length, body: (st.body || []).length, foodDays: Object.keys(st.food || {}).length, photos: photos.length };
+  return JSON.stringify({ app: 'ENTRENIX', version: BACKUP_VERSION, exported: new Date().toISOString(), counts, checksum: await sha256Hex(body), state: st, photos });
+}
+async function backupChecksumOk(obj) {
+  if (!obj.checksum) return true; // copias antiguas (v1) no llevan huella
+  const photos = Array.isArray(obj.photos) ? obj.photos : [];
+  const h = await sha256Hex(JSON.stringify({ state: obj.state, photos: photos.map(p => [p.id, (p.data || '').length]) }));
+  return h === null || h === obj.checksum;
 }
 function validateBackup(obj) {
-  if (!obj || obj.app !== 'IRON PROGRESS' || !obj.state) throw new Error('El archivo no es una copia de IRON PROGRESS');
+  if (!obj || (obj.app !== 'ENTRENIX' && obj.app !== 'IRON PROGRESS') || !obj.state) throw new Error('El archivo no es una copia de ENTRENIX');
   const st = obj.state;
   for (const k of ['profile', 'equipment', 'plan', 'sessions', 'body', 'food']) if (st[k] === undefined) throw new Error('Copia incompleta: falta «' + k + '»');
   if (!Array.isArray(st.sessions) || !Array.isArray(st.body) || !Array.isArray(st.plan)) throw new Error('Formato de datos no válido');
@@ -208,10 +240,44 @@ function validateBackup(obj) {
 }
 async function restoreBackup(obj) {
   const st = validateBackup(obj);
-  await idb.clear('kv'); await idb.clear('photos');
-  S = fillDefaults(JSON.parse(JSON.stringify(st))); S.profile.initDone = true; applyExData();
-  S.photosMeta = [];
-  for (const p of (obj.photos || [])) { if (p && p.id && p.data) { await idb.set('photos', p.id, { id: p.id, date: p.date, view: p.view, data: p.data }); S.photosMeta.push({ id: p.id, date: p.date, view: p.view }); } }
-  Store.localTs = {}; allShardNames().forEach(n => { Store.dirty.add(n); Store.cloudDirty.add(n); });
-  await Store.flushLocal(); Store.flushCloud();
+  if (!(await backupChecksumOk(obj))) throw new Error('La copia está dañada o modificada (la huella no coincide)');
+  const next = fillDefaults(JSON.parse(JSON.stringify(st)));
+  next.profile.initDone = true;
+  if (obj.photos !== undefined && !Array.isArray(obj.photos)) throw new Error('Formato de fotos no válido');
+  const photos = [], ids = new Set();
+  for (const p of (obj.photos || [])) {
+    if (!p || typeof p.id !== 'string' || !p.id || typeof p.data !== 'string' || !p.data || ids.has(p.id)) throw new Error('Foto no válida o duplicada');
+    ids.add(p.id); photos.push({ id: p.id, date: p.date, view: p.view, data: p.data });
+  }
+  if ((next.photosMeta || []).some(p => !ids.has(p.id))) throw new Error('Copia incompleta: faltan fotografías');
+  next.photosMeta = photos.map(({id,date,view}) => ({id,date,view}));
+  if (!idb.ok) throw new Error('Almacenamiento persistente no disponible');
+  if (Store.busy) throw new Error('Sincronización en curso; vuelve a intentarlo');
+  const previous = S, shards = {}, ts = Date.now();
+  // Build a detached snapshot synchronously, without exposing it across awaits.
+  try {
+    S = next;
+    for (const n of allShardNames()) shards[n] = { ts, data: JSON.parse(JSON.stringify(buildShard(n))) };
+  } finally { S = previous; }
+  // Datos actuales en memoria por si hay que deshacer.
+  let oldPhotos = []; try { oldPhotos = await Photos.all(); } catch (e) {}
+  const oldShards = {}; { const cur = S; try { for (const n of allShardNames()) oldShards[n] = { ts: Store.localTs[n] || ts, data: JSON.parse(JSON.stringify(buildShard(n))) }; } finally { S = cur; } }
+  // Existing data remains intact if the transaction aborts.
+  await idb.replaceSnapshot(shards, photos);
+  // Verificación: releer lo guardado y comparar con lo que se quería restaurar.
+  let okRead = true;
+  try {
+    for (const n of Object.keys(shards)) { const rec = await idb.get('kv', 'shard:' + n); if (!rec || JSON.stringify(rec.data) !== JSON.stringify(shards[n].data)) { okRead = false; break; } }
+    for (const p of photos) { const r = await idb.get('photos', p.id); if (!r || r.data !== p.data) { okRead = false; break; } }
+  } catch (e) { okRead = false; }
+  if (!okRead) {
+    try { await idb.replaceSnapshot(oldShards, oldPhotos); } catch (e) { console.error('rollback', e); }
+    throw new Error('La verificación tras restaurar ha fallado; se han mantenido tus datos anteriores');
+  }
+  S = next;
+  applyExData();
+  Store.localTs = Object.fromEntries(Object.keys(shards).map(n => [n, ts]));
+  Store.dirty.clear();
+  // Do not automatically overwrite remote history with an imported snapshot.
+  Store.cloudDirty.clear();
 }

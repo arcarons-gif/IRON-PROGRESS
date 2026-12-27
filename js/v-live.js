@@ -42,7 +42,7 @@ V.live = function () {
     if (e.last && e.last.length) h += `<div class="small muted" style="margin:8px 2px">Sesión anterior (${esc(fmtDate(e.lastDate))}): ${e.last.map(s => `${nf(s.w, 2)} kg × ${s.reps}`).join(' · ')}</div>`;
     h += `<div style="margin-top:6px"><div class="row small faint" style="padding:0 2px;gap:8px"><span style="width:30px;text-align:center">Serie</span><span class="grow" style="text-align:center">${esc(cfg.unit.replace('kg ', 'kg · '))}</span><span class="grow" style="text-align:center">Reps${def.load.uni ? ' / lado' : ''}</span><span style="width:58px;text-align:center">Hecha</span></div>`;
     let wn = 0;
-    e.sets.forEach((s, i) => { if (s.type !== 'warm') wn++; h += setRow(e, def, s, i, s.type === 'warm' ? 'C' : wn, cfg); });
+    e.sets.forEach((s, i) => { if (s.type !== 'warm' && s.type !== 'drop') wn++; h += setRow(e, def, s, i, s.type === 'warm' ? 'C' : s.type === 'drop' ? 'D' : s.type === 'fail' ? 'F' : wn, cfg); });
     h += `</div><div class="row" style="margin-top:12px"><button class="btn grow" data-act="addSet">${icon('plus', 'sm')} Serie</button><button class="btn grow" data-act="addWarm">${icon('plus', 'sm')} Calentamiento</button></div>`;
     if (e.note) h += `<div class="small muted" style="margin-top:10px">📝 ${esc(e.note)}</div>`;
   }
@@ -55,7 +55,7 @@ V.live = function () {
 function setRow(e, def, s, i, label, cfg) {
   const open = _openSet === s.id; const lastIdx = s.type === 'warm' ? null : e.sets.slice(0, i + 1).filter(x => x.type !== 'warm').length - 1;
   const ls = lastIdx != null && e.last && e.last[Math.min(lastIdx, e.last.length - 1)];
-  let h = `<div class="set ${s.done ? 'done' : ''}" data-si="${i}"><button class="n ${s.type === 'warm' ? 'w' : ''}" data-act="setOpen" aria-label="Opciones de la serie">${label}</button>
+  let h = `<div class="set ${s.done ? 'done' : ''}" data-si="${i}"><button class="n ${s.type === 'warm' ? 'w' : s.type === 'drop' ? 'dr' : s.type === 'fail' ? 'fl' : ''}" data-act="setOpen" aria-label="Opciones de la serie">${label}</button>
   <div class="step"><button data-act="wStep" data-d="-1" aria-label="Menos peso">−</button><input inputmode="decimal" data-chg="setW" value="${esc(String(s.w ?? 0).replace('.', ','))}" aria-label="Peso"><button data-act="wStep" data-d="1" aria-label="Más peso">+</button></div>
   <div class="step"><button data-act="rStep" data-d="-1" aria-label="Menos repeticiones">−</button><input inputmode="numeric" data-chg="setReps" value="${s.reps ?? ''}" placeholder="0" aria-label="Repeticiones"><button data-act="rStep" data-d="1" aria-label="Más repeticiones">+</button></div>
   <button class="chk-btn ${s.done ? 'on' : ''}" data-act="setDone" aria-label="Serie completada">${icon('check', 'lg')}</button>`;
@@ -64,7 +64,7 @@ function setRow(e, def, s, i, label, cfg) {
   if (open) {
     h += `<div class="set-more" style="flex-direction:column;gap:8px"><div class="row wrap" style="gap:6px"><span class="small faint" style="width:70px">RIR</span>${[0, 1, 2, 3, 4, 5].map(v => `<button class="chip ${s.rir === v ? 'on' : ''}" data-act="setRir" data-v="${v}">${v === 5 ? '5+' : v}</button>`).join('')}</div>
     <div class="row wrap" style="gap:6px"><span class="small faint" style="width:70px">Dificultad</span>${DIFFS.map(d => `<button class="chip ${s.diff === d[0] ? 'on' : ''}" data-act="setDiff" data-v="${d[0]}">${d[1]}</button>`).join('')}</div>
-    <div class="row wrap" style="gap:6px"><span class="small faint" style="width:70px">Tipo</span><button class="chip ${s.type !== 'warm' ? 'on' : ''}" data-act="setType" data-v="work">Efectiva</button><button class="chip ${s.type === 'warm' ? 'on' : ''}" data-act="setType" data-v="warm">Calentamiento</button></div>
+    <div class="row wrap" style="gap:6px"><span class="small faint" style="width:70px">Tipo</span><button class="chip ${s.type !== 'warm' && s.type !== 'drop' && s.type !== 'fail' ? 'on' : ''}" data-act="setType" data-v="work">Efectiva</button><button class="chip ${s.type === 'warm' ? 'on' : ''}" data-act="setType" data-v="warm">Calentamiento</button><button class="chip ${s.type === 'drop' ? 'on' : ''}" data-act="setType" data-v="drop">Drop set</button><button class="chip ${s.type === 'fail' ? 'on' : ''}" data-act="setType" data-v="fail">Al fallo</button></div>
     <div class="row wrap" style="gap:6px"><span class="small faint" style="width:70px">Control</span><button class="chip ${s.tech !== false ? 'on' : ''}" data-act="setTech">Técnica correcta</button><button class="chip ${s.pain ? 'red' : ''}" data-act="setPain">${icon('alert', 'sm')} Dolor</button><button class="chip" data-act="setDel">${icon('trash', 'sm')} Eliminar</button></div></div>`;
   }
   return h + '</div>';

@@ -89,7 +89,7 @@ function exerciseHistory(exId, upTo = null) {
     if (upTo && s.startedAt >= upTo) continue;
     for (const e of s.exercises) {
       if (e.exId !== exId) continue;
-      const sets = e.sets.filter(isEff); if (sets.length) out.push({ date: s.date, sid: s.id, startedAt: s.startedAt, sets, bw: s.bw });
+      const sets = e.sets.filter(x => isEff(x) && x.type !== 'drop'); if (sets.length) out.push({ date: s.date, sid: s.id, startedAt: s.startedAt, sets, bw: s.bw });
     }
   }
   return out.sort((a, b) => a.startedAt - b.startedAt);

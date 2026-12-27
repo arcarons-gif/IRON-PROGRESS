@@ -1,5 +1,5 @@
 /* v-fit.js — Añadir rápido, completar el día, frigorífico, voz y Open Food Facts (en Comer) */
-const fitMeal = d => { if (d !== today()) return 'merienda'; const h = new Date().getHours(); return h < 10 ? 'desayuno' : h < 13 ? 'media' : h < 16 ? 'comida' : h < 19 ? 'merienda' : 'cena'; };
+const fitMeal = d => mealNow();
 const fitOk = f => !foodFlags(f).length && foodPref(f.id) !== 'dislike' && f.cat !== 'Fuera de dieta';
 function fitRemain(d) { const T = dayTarget(d), t = dayTotals(d); return { k: T.k - t.k, p: T.p - t.p, c: T.c - t.c, f: T.f - t.f, T, t }; }
 function fitSuggest(d) {
@@ -93,24 +93,46 @@ function fitRecipe(c) {
   m.el.querySelector('[data-eat]').onclick = () => { const fm = foodMapNow(), meal = fitMeal(d); c.items.forEach(i => { if (fm[i.fid]) logFood(d, meal, fm[i.fid], i.g); }); m.close(); toast('Anotado en tu diario', 'ok'); render(); };
 }
 /* ---- Open Food Facts ---- */
+const OFF_CACHE = {};
+async function offGet(url, ms) { const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), ms || 9000); try { const r = await fetch(url, { signal: ctl.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); } finally { clearTimeout(to); } }
 async function offFetch(q) {
   q = q.trim(); const isCode = /^\d{8,14}$/.test(q), F = 'code,product_name,brands,nutriments,allergens_tags,serving_quantity';
-  const url = isCode ? `https://world.openfoodfacts.org/api/v2/product/${q}.json?fields=${F}` : `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=12&lc=es&fields=${F}`;
-  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 9000);
-  try { const r = await fetch(url, { signal: ctl.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); const j = await r.json(); return isCode ? (j.product ? [j.product] : []) : (j.products || []); } finally { clearTimeout(to); }
+  const ck = q.toLowerCase(), hit = OFF_CACHE[ck]; if (hit && Date.now() - hit.t < 600000) return hit.v;
+  let out = null;
+  if (isCode) { const j = await offGet(`https://world.openfoodfacts.org/api/v2/product/${q}.json?fields=${F}`); out = j.product ? [j.product] : []; }
+  else {
+    // 1) buscador de texto de Open Food Facts (Search-a-licious); 2) si falla o no da nada, la búsqueda clásica
+    try {
+      const j = await offGet(`https://search.openfoodfacts.org/search?q=${encodeURIComponent(q)}&langs=es&page_size=12&fields=${F}`, 8000);
+      const L = (j.hits || []).map(h => ({ ...h, brands: Array.isArray(h.brands) ? h.brands.join(', ') : h.brands, product_name: h.product_name || (h.product_name_es) || '' })).filter(h => h && h.nutriments && typeof h.nutriments === 'object');
+      if (L.length) out = L;
+    } catch (e) { /* se usa la búsqueda clásica */ }
+    if (!out) { const j = await offGet(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=12&lc=es&fields=${F}`); out = j.products || []; }
+  }
+  if (out.length) OFF_CACHE[ck] = { t: Date.now(), v: out };
+  return out;
+}
+/* micronutrientes de Open Food Facts por 100 g; solo los que vienen informados (los que faltan quedan como desconocidos) */
+function offMic(n) {
+  const o = {}, g = (k, mul, key) => { const v = n[k]; if (typeof v === 'number' && isFinite(v) && v >= 0) o[key] = +(v * mul).toFixed(3); };
+  g('fiber_100g', 1, 'fiber'); g('sugars_100g', 1, 'sugar'); g('saturated-fat_100g', 1, 'saturatedFat'); g('cholesterol_100g', 1000, 'cholesterol');
+  g('sodium_100g', 1000, 'sodium'); g('potassium_100g', 1000, 'potassium'); g('calcium_100g', 1000, 'calcium'); g('iron_100g', 1000, 'iron');
+  g('magnesium_100g', 1000, 'magnesium'); g('vitamin-c_100g', 1000, 'vitaminC'); g('vitamin-d_100g', 1e6, 'vitaminD');
+  return Object.keys(o).length ? o : undefined;
 }
 function offToFood(p) {
   const n = p.nutriments || {}, k = n['energy-kcal_100g'] ?? (n['energy_100g'] != null ? n['energy_100g'] / 4.184 : null); if (k == null || !p.product_name) return null;
   const al = p.allergens_tags || [], gl = al.some(a => /gluten/.test(a)), la = al.some(a => /milk|lactose/.test(a));
-  return { id: 'c_' + uid(), n: p.product_name + (p.brands ? ' (' + p.brands.split(',')[0] + ')' : ''), cat: 'Otros', k: Math.round(k), p: +(n.proteins_100g || 0), c: +(n.carbohydrates_100g || 0), f: +(n.fat_100g || 0), al: [], warn: 'Datos de Open Food Facts: comprueba la etiqueta.', unit: p.serving_quantity > 0 ? { n: 'ración', g: +p.serving_quantity } : null, flags: { gluten: gl, lactose: la, chocolate: false }, approx: true, custom: true };
+  return { id: 'c_' + uid(), n: p.product_name + (p.brands ? ' (' + p.brands.split(',')[0] + ')' : ''), cat: 'Otros', k: Math.round(k), p: +(n.proteins_100g || 0), c: +(n.carbohydrates_100g || 0), f: +(n.fat_100g || 0), al: [], warn: 'Datos de Open Food Facts: comprueba la etiqueta.', unit: p.serving_quantity > 0 ? { n: 'ración', g: +p.serving_quantity } : null, flags: { gluten: gl, lactose: la, chocolate: false }, approx: true, custom: true, mic: offMic(n) };
 }
 ACT.fitOff = () => {
   let res = [], m;
   const m_ = openSheet(`<h2>🔎 Buscar producto</h2><div class="small muted" style="margin-bottom:8px">Nombre o código de barras (los números bajo las rayas). Base de datos Open Food Facts.</div><div class="field"><input id="offq" placeholder="Ej. 8410000123456 o «yogur soja»" autocomplete="off" inputmode="search"></div><button class="btn primary block" data-go style="margin:8px 0">Buscar</button><div id="offr" class="list" style="max-height:42vh;overflow:auto"></div>`); m = m_;
   const box = m.el.querySelector('#offr'), go = async () => {
-    const q = m.el.querySelector('#offq').value; if (q.trim().length < 2) return; box.innerHTML = '<div class="small muted" style="padding:10px">Buscando…</div>';
+    const q = m.el.querySelector('#offq').value; if (q.trim().length < 2) return; try { m.el.querySelector('#offq').blur(); } catch (e) { } box.innerHTML = '<div class="small muted" style="padding:10px">Buscando…</div>';
     try { res = (await offFetch(q)).map(offToFood).filter(Boolean); } catch (e) { box.innerHTML = `<div class="small muted" style="padding:10px">No he podido conectar con Open Food Facts desde esta vista (${esc(e.message || e)}). En la versión de GitHub suele funcionar. Mientras tanto, usa «Añadir un alimento nuevo» o la foto de etiqueta.</div>`; return; }
     box.innerHTML = res.length ? res.map((f, i) => `<button class="li" data-i="${i}"><div class="grow"><div class="t">${esc(f.n)}</div><div class="s">${kcalFmt(f.k)} kcal · P ${nf(f.p, 1)} · C ${nf(f.c, 1)} · G ${nf(f.f, 1)} /100 g${foodFlags(f).length ? ' · ⚠ ' + foodFlags(f).join(', ') : ''}</div></div></button>`).join('') : '<div class="small muted" style="padding:10px">Sin resultados.</div>';
+    setTimeout(() => { try { box.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { } }, 120);
   };
   m.el.querySelector('[data-go]').onclick = go; m.el.querySelector('#offq').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
   box.addEventListener('click', async e => { const b = e.target.closest('[data-i]'); if (!b) return; const f = res[+b.dataset.i]; if (!(await flagCheck(f))) return; const g = await askGrams(f); if (!g) return; S.customFoods.push(f); Store.touch('core'); const d = cDay(), meal = fitMeal(d); logFood(d, meal, f, g, false); m.close(); toast('Añadido a ' + mealName(meal).toLowerCase(), 'ok'); render(); });

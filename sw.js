@@ -1,5 +1,5 @@
 /* Service worker: red primero, caché como respaldo (funciona sin conexión y no deja versiones viejas) */
-const CACHE = 'iron-progress-v2';
+const CACHE = 'entrenix-v1';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

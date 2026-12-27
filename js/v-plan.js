@@ -103,12 +103,12 @@ ACT.hIcs = async () => {
     if (opt.once) { /* sin repetición */ } else L.push('RRULE:FREQ=DAILY;COUNT=' + (opt.count || 60));
     L.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + ics(title), 'TRIGGER:-PT' + (opt.before || 0) + 'M', 'END:VALARM', 'END:VEVENT');
   };
-  if (r.mealOn) MEALS.forEach(([k, nm]) => ev(T2M(r.mealT[k]), '🍽️ ' + nm, '≈ ' + Math.round(S.settings.kcal * MEAL_SHARE[k]) + ' kcal. Mira el menú en IRON PROGRESS.', { dur: 30 }));
+  if (r.mealOn) MEALS.forEach(([k, nm]) => ev(T2M(r.mealT[k]), '🍽️ ' + nm, '≈ ' + Math.round(S.settings.kcal * MEAL_SHARE[k]) + ' kcal. Mira el menú en ENTRENIX.', { dur: 30 }));
   if (r.waterOn) w.t.forEach((m, i) => ev(m, '💧 Bebe ' + w.ml + ' ml', 'Toma ' + (i + 1) + ' de ' + w.t.length + ' · meta ' + (waterGoal() / 1000) + ' L', { dur: 5 }));
   if (r.trainOn) { const t = T2M(r.train); ev(t - 90, '⚡ Merienda pre-entreno', 'Hidratos + algo de proteína, poca grasa y fibra. Entreno a las ' + r.train, { dur: 15 }); ev(t + 75, '🥩 Proteína post-entreno', 'Come con 25–40 g de proteína y hidratos en las 2 h siguientes.', { dur: 15 }); }
   if (r.cookOn) { try { const { dates, sessions } = cookSessions(); sessions.forEach((se, i) => { if (!Object.keys(se.rows).length) return; const d = dates[se.s].replace(/-/g, ''), m = T2M(r.cookT), st = d + 'T' + M2T(m).replace(':', '') + '00', en = d + 'T' + M2T(m + 90).replace(':', '') + '00'; L.push('BEGIN:VEVENT', 'UID:iron-cook-' + i + '-' + d + '@ironprogress', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z', 'DTSTART:' + st, 'DTEND:' + en, 'SUMMARY:' + ics('🍳 Toca cocinar para ' + (se.e - se.s) + ' días'), 'DESCRIPTION:' + ics('Sigue el orden de Nutrición → Preparar.'), 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Toca cocinar', 'TRIGGER:-PT30M', 'END:VALARM', 'END:VEVENT'); }); } catch (e) { } }
   if (!n && !L.length) { toast('Activa al menos un aviso', 'err'); return; }
-  const txt = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//IRON PROGRESS//ES', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:IRON · Comidas y agua', ...L, 'END:VCALENDAR'].join('\r\n');
+  const txt = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//ENTRENIX//ES', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Entrenix · Comidas y agua', ...L, 'END:VCALENDAR'].join('\r\n');
   const res = await saveFile('iron-avisos.ics', txt, 'text/calendar');
   if (res === 'saved') toast('Archivo guardado: ábrelo para añadirlo a Calendario', 'ok');
 };

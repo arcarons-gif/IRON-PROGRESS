@@ -3,10 +3,10 @@ function cardT(title, ic, body, right = '') { return `<div class="card"><div cla
 
 V.home = function () {
   const t = today(), wk = programWeek(t), ph = phaseFor(wk), gp = goalProgress(), nw = nextWorkout();
-  const tot = dayTotals(t), st = S.settings, daily = S.daily[t] || {};
+  const tot = dayTotals(t), st = (() => { const x = Object.assign({}, S.settings); try { x.kcal = dayTarget(t).k; } catch (e) {} return x; })(), daily = S.daily[t] || {};
   const ws = weekStart(t), wsess = weekSessions(ws), planned = plannedInWeek(ws);
   const streak = trainingStreak();
-  let h = `<div class="screen"><div class="head"><div><div class="sub">${esc(fmtLong(t))}</div><h1>${S.profile.name ? 'Hola, ' + esc(S.profile.name) : 'Iron Progress'}</h1></div><button class="ibtn" data-act="goPage" data-p="coach" aria-label="Mi entrenador">${icon('brain')}</button></div>`;
+  let h = `<div class="screen"><div class="head"><div><div class="sub">${esc(fmtLong(t))}</div><h1>${S.profile.name ? 'Hola, ' + esc(S.profile.name) : 'Entrenix'}</h1></div><button class="ibtn" data-act="goPage" data-p="coach" aria-label="Mi entrenador">${icon('brain')}</button></div>`;
   h += `<div class="row wrap" style="margin:-4px 0 12px"><span class="chip lime">${icon('cal', 'sm')} Semana ${wk > 0 ? wk : '—'}${wk > 12 ? ' (ciclo completado)' : ' de 12'}</span><span class="chip">${esc(ph.name)} · RIR ${ph.rir}</span></div>`;
   // sesión en curso / próximo entrenamiento
   if (S.active) {

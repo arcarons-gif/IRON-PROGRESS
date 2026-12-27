@@ -7,7 +7,7 @@
   const paint = () => { document.body.classList.toggle('nav-hidden', hidden); tg.textContent = hidden ? '☰ Menú' : '▾ Ocultar menú'; tg.setAttribute('aria-label', hidden ? 'Mostrar el menú' : 'Ocultar el menú'); try { localStorage.setItem('ip_navhidden', hidden ? '1' : '0'); } catch (e) { } };
   tg.addEventListener('click', () => { hidden = !hidden; paint(); }); paint();
   const isField = t => t && t.matches && t.matches('textarea,select,input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=button]):not([type=submit]):not([type=range])');
-  const place = () => { const vv = window.visualViewport; const off = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0; kb.style.bottom = (off + 12) + 'px'; };
+  const place = () => { const vv = window.visualViewport; const off = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0; kb.style.bottom = (off + 12) + 'px'; const r = document.documentElement.style; r.setProperty('--kb', (off > 80 ? off : 0) + 'px'); r.setProperty('--vvh', (vv && off > 80 ? vv.height : window.innerHeight) + 'px'); };
   const open = t => { document.body.classList.add('kb-open'); place(); setTimeout(() => { place(); try { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { } }, 320); };
   const close = () => document.body.classList.remove('kb-open');
   document.addEventListener('focusin', e => { if (isField(e.target)) open(e.target); });

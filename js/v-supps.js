@@ -100,7 +100,7 @@ function spBody() {
   const t = today(), dl = dailyOf(t), tr = spIsTrainDay(t);
   let h = '';
   if (!list.length) h += `<div class="card"><h4>Tus suplementos</h4><p class="small muted">Haz una foto de la etiqueta de cada suplemento que tengas. Leo los ingredientes y, con tu objetivo, tus entrenos y tu dieta, te digo cuándo y cómo tomarlo.</p></div>`;
-  h += `<div class="row wrap" style="gap:8px;margin-bottom:12px"><button class="btn primary" data-act="suppAdd">📷 Añadir con foto</button><button class="btn" data-act="suppManual">✍️ A mano</button>${list.length ? `<button class="btn ${stale || !hasAi ? 'primary' : ''}" data-act="suppPlanRun">🧠 ${hasAi ? 'Recalcular plan' : 'Calcular mi plan'}</button>` : ''}</div>`;
+  h += `<div class="row wrap" style="gap:8px;margin-bottom:12px"><button class="btn primary" data-act="suppAdd">📷 Añadir con foto</button><button class="btn" data-act="suppDb">🔎 Buscar en base de datos</button><button class="btn" data-act="suppManual">✍️ A mano</button>${list.length ? `<button class="btn ${stale || !hasAi ? 'primary' : ''}" data-act="suppPlanRun">🧠 ${hasAi ? 'Recalcular plan' : 'Calcular mi plan'}</button>` : ''}</div>`;
   if (stale) h += `<div class="hint small" style="margin-bottom:10px">Tus datos o tus suplementos han cambiado desde el último plan: conviene recalcularlo.</div>`;
   const al = spAlerts(); if (al.length) h += al.map(a => `<div class="hint ${a.lv === 'red' ? 'warn' : ''}" style="margin-bottom:8px"><b>${a.lv === 'red' ? '⚠️' : '👀'} ${esc(a.t)}</b><div class="small">${esc(a.d)}</div></div>`).join('');
   if (plan.warnings && plan.warnings.length) h += `<div class="hint small" style="margin-bottom:10px">${plan.warnings.map(w => '• ' + esc(w)).join('<br>')}</div>`;
@@ -218,3 +218,52 @@ if (typeof window.memPrompt === 'function') { const _mpS = window.memPrompt; win
 
 /* botón visible de «Foto de mi plato» arriba de la pestaña Comer de Nutrición (v-simple se carga después de v-photo, por eso se enlaza aquí) */
 if (typeof nComer === 'function') { const _nCp = nComer; nComer = function () { return `<button class="btn primary block" data-act="platePhoto" style="margin-bottom:12px">📷 Foto de mi plato · calculo calorías y macros</button>` + _nCp.apply(this, arguments); }; }
+
+/* ---- Buscar suplemento en la base de datos pública NIH DSLD (CC0, sin clave) ---- */
+const DSLD = 'https://api.ods.od.nih.gov/dsld/v9';
+const dsldGet = async (path, params) => {
+  const u = DSLD + path + (params ? '?' + new URLSearchParams(params) : '');
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 15000);
+  try { const r = await fetch(u, { signal: c.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); } finally { clearTimeout(t); }
+};
+function dsldToSupp(L) {
+  const rows = Array.isArray(L.ingredientRows) ? L.ingredientRows : [];
+  const ing = [];
+  rows.forEach(r => {
+    const q = Array.isArray(r.quantity) ? r.quantity.find(x => x && Number(x.quantity) > 0) : null;
+    if (!r || !r.name || !q) return;
+    let a = Number(q.quantity), u = String(q.unit || '').toLowerCase();
+    // la API de NIH escribe «Gram(s)», «Milligram(s)», «Microgram(s)», «mcg», «mg», «IU»…
+    if (/^microgram|^mcg|^µg|^ug/.test(u)) u = 'µg'; else if (/^milligram|^mg/.test(u)) u = 'mg'; else if (/^gram|^g\b/.test(u)) u = 'g'; else if (/^iu|^ui|^international/.test(u)) u = 'UI';
+    else return; // unidades raras (NP, kcal, Billion CFU…): se descartan en vez de inventar
+    ing.push({ n: spClean(r.name, 60), a: +a.toFixed(2), u });
+  });
+  const ss = Array.isArray(L.servingSizes) && L.servingSizes[0] ? L.servingSizes[0] : null;
+  const dose = ss ? `Ración: ${ss.minQuantity ?? ''}${ss.maxQuantity && ss.maxQuantity !== ss.minQuantity ? '–' + ss.maxQuantity : ''} ${ss.unit || ''}`.trim() : '';
+  return { name: spClean(L.fullName, 80), brand: spClean(L.brandName, 60), kind: 'otro', dose: spClean(dose + ' (cantidades por ración: ajusta a lo que tomas al día)', 120), ing: ing.slice(0, 30), caff: 0, flags: {} };
+}
+ACT.suppDb = () => {
+  const m = openSheet(`<h2>Buscar suplemento</h2><p class="small muted">Base de datos pública de etiquetas de EE. UU. (NIH). Hay muchos productos, pero no todos los de España. Revisa siempre los datos con tu etiqueta.</p>
+  <div class="field"><input id="dq" placeholder="Nombre o marca (ej.: creatine monohydrate)" autocomplete="off"></div><button class="btn primary block" data-k="go">Buscar</button><div id="dr" class="col" style="gap:8px;margin-top:10px"></div>`);
+  const box = m.el.querySelector('#dr');
+  const go = async () => {
+    const q = m.el.querySelector('#dq').value.trim(); if (q.length < 3) return toast('Escribe al menos 3 letras', 'err');
+    box.innerHTML = '<div class="small muted">Buscando…</div>';
+    try {
+      const o = await dsldGet('/search-filter', { q, size: 15 }); const hits = (o.hits || []).filter(h => h && h._source);
+      if (!hits.length) { box.innerHTML = '<div class="small muted">Sin resultados. Prueba en inglés o añádelo con foto o a mano.</div>'; return; }
+      box.innerHTML = hits.map(h => `<button class="btn block" data-id="${esc(String(h._id))}" style="text-align:left;justify-content:flex-start"><span><b>${esc(h._source.fullName || '')}</b><span class="small faint" style="display:block;font-weight:400">${esc(h._source.brandName || '')}${h._source.offMarket ? ' · retirado del mercado' : ''}</span></span></button>`).join('');
+    } catch (e) { box.innerHTML = '<div class="small amber">No he podido consultar la base de datos aquí (' + esc(e.message || 'sin conexión') + '). Usa la foto o añádelo a mano.</div>'; }
+  };
+  m.el.addEventListener('click', async ev => {
+    if (ev.target.closest('[data-k="go"]')) return go();
+    const b = ev.target.closest('[data-id]'); if (!b) return;
+    b.disabled = true;
+    try {
+      const L = await dsldGet('/label/' + encodeURIComponent(b.dataset.id)); const s = dsldToSupp(L);
+      if (!s.name) throw new Error('etiqueta vacía');
+      m.close(); toast('Revisa los datos antes de guardar', 'ok'); spEditor(s, true, () => { if (spList().length) setTimeout(() => ACT.suppPlanRun(), 300); });
+    } catch (e) { b.disabled = false; toast('No he podido cargar esa etiqueta', 'err'); }
+  });
+  m.el.querySelector('#dq').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+};

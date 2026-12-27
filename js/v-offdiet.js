@@ -29,7 +29,7 @@ const OFF_DEF = [
 ];
 OFF_DEF.forEach(d => { if (!FOODS.some(f => f.id === d[0])) FOODS.push(F(d[0], d[1], 'Fuera de dieta', d[2], d[3], d[4], d[5], { unit: d[6], off: true, flags: { gluten: !!(d[7] && d[7][0]), lactose: !!(d[7] && d[7][1]), chocolate: !!(d[7] && d[7][2]) }, warn: d[8] || '' })); });
 
-const offMeal = () => { const h = new Date().getHours() + new Date().getMinutes() / 60; return h < 10 ? 'desayuno' : h < 12.5 ? 'media' : h < 16 ? 'comida' : h < 19.5 ? 'merienda' : 'cena'; };
+const offMeal = () => mealNow();
 const offEntries = d => dayEntries(d).filter(e => e.off);
 function offCard() {
   const d = nDate(), es = offEntries(d), t = es.reduce((a, e) => { const m = entryM(e); return { k: a.k + m.k, p: a.p + m.p, c: a.c + m.c, f: a.f + m.f }; }, { k: 0, p: 0, c: 0, f: 0 });

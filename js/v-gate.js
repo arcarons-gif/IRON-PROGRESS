@@ -8,7 +8,7 @@ function gateOpen() {
   d.style.cssText = 'position:fixed;inset:0;z-index:9000;background:var(--bg,#0b0b0c);color:var(--text,#fff);overflow:auto;padding:max(28px,env(safe-area-inset-top)) 22px 28px;display:flex;flex-direction:column;justify-content:center';
   let mode = 'in';
   const draw = () => {
-    d.innerHTML = `<div style="max-width:380px;width:100%;margin:0 auto"><div style="margin-bottom:14px">${typeof brandLogo === 'function' ? brandLogo(96, false) : ''}</div><div class="small muted" style="letter-spacing:.14em">TU ENTRENADOR Y NUTRICIONISTA</div><h1 style="font-size:40px;margin:4px 0 6px">IRON PROGRESS</h1><p class="muted" style="margin-bottom:16px">Entra para guardar tus datos en la nube y usarlos en todos tus dispositivos.</p>
+    d.innerHTML = `<div style="max-width:380px;width:100%;margin:0 auto"><div style="margin-bottom:14px">${typeof brandLogo === 'function' ? brandLogo(96, false) : ''}</div><div class="small muted" style="letter-spacing:.14em">TU ENTRENADOR Y NUTRICIONISTA</div><h1 style="font-size:40px;margin:4px 0 6px">ENTRENIX</h1><p class="muted" style="margin-bottom:16px">Entra para guardar tus datos en la nube y usarlos en todos tus dispositivos.</p>
     <div class="row" style="gap:6px;margin-bottom:12px"><button class="chip ${mode === 'in' ? 'on' : ''}" data-g="in" style="flex:1">Entrar</button><button class="chip ${mode === 'up' ? 'on' : ''}" data-g="up" style="flex:1">Crear cuenta</button></div>
     <div class="field"><label>Correo</label><input id="gE" type="email" autocomplete="email" inputmode="email"></div>
     <div class="field"><label>Contraseña${mode === 'up' ? ' (mínimo 8 caracteres)' : ''}</label><input id="gP" type="password" autocomplete="${mode === 'up' ? 'new-password' : 'current-password'}"></div>

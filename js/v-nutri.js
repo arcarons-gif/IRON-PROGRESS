@@ -35,7 +35,7 @@ ACT.nDay = el => { UI.nDate = addDays(nDate(), Number(el.dataset.d)); render(); 
 ACT.nToday = () => { UI.nDate = today(); render(); };
 ACT.waterD = el => { const d = dailyOf(nDate()); d.water = Math.max(0, (d.water || 0) + Number(el.dataset.ml)); Store.touch('daily', nDate()); render(); };
 function logFood(date, meal, food, g, off) {
-  (S.food[date] = S.food[date] || []).push({ id: uid(), meal, fid: food.id, name: food.n, g: round(g, 1), per: { k: food.k, p: food.p, c: food.c, f: food.f }, ts: Date.now(), ...(off ? { off: true } : {}) });
+  (S.food[date] = S.food[date] || []).push({ id: uid(), meal, fid: food.id, name: food.n, g: round(g, 1), per: { k: food.k, p: food.p, c: food.c, f: food.f, ...(food.mic ? { mic: food.mic } : {}) }, ts: Date.now(), ...(off ? { off: true } : {}) });
   Store.touch('food', date);
 }
 async function askGrams(food, def) {
@@ -159,7 +159,7 @@ function recipeEditor(r) {
 function nPlan() {
   UI.planWeek = UI.planWeek || weekStart(today()); const ws = UI.planWeek;
   let h = `<div class="row sb" style="margin-bottom:10px"><button class="ibtn" data-act="planNav" data-d="-1">${icon('chevl')}</button><b class="num" style="font-size:20px;text-transform:uppercase">${fmtDate(ws)} – ${fmtDate(addDays(ws, 6))}</b><button class="ibtn" data-act="planNav" data-d="1">${icon('chev')}</button></div>`;
-  { const t = itemsTotals(dayBaseItems()); if (t.k) h += `<div class="hint small" style="margin-bottom:12px"><b>Menú base:</b> ${kcalFmt(t.k)} kcal · P ${nf(t.p, 0)} · C ${nf(t.c, 0)} · G ${nf(t.f, 0)} (objetivo ${kcalFmt(S.settings.kcal)} · ${S.settings.p} · ${S.settings.c} · ${S.settings.f}). Edítalo en la pestaña «Menús».</div>`; }
+  { const t = itemsTotals(dayBaseItems()); if (t.k) h += `<div class="hint small" style="margin-bottom:12px"><b>Menú base:</b> ${kcalFmt(t.k)} kcal · P ${nf(t.p, 0)} · C ${nf(t.c, 0)} · G ${nf(t.f, 0)} (objetivo ${kcalFmt(S.settings.kcal)} · ${S.settings.p} · ${S.settings.c} · ${S.settings.f}). Edítalo en Nutrición → Menú semanal.</div>`; }
   h += `<div class="row wrap" style="margin-bottom:12px"><button class="btn sm" data-act="planInit">${icon('cal', 'sm')} Aplicar menú base a la semana</button><button class="btn sm" data-act="menuApply">Aplicar a días…</button><button class="btn sm danger" data-act="planClear">Vaciar semana</button></div>`;
   for (let i = 0; i < 7; i++) {
     const d = addDays(ws, i), items = MEALS.flatMap(([k]) => plannerItems(d, k)), t = itemsTotals(items), pl = S.planner[d] || {};

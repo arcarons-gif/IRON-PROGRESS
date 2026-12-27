@@ -1,8 +1,8 @@
 /* v-brand.js — logo, cuenta de usuario, personalización (colores, disposición, indicadores) y botón del Entrenador */
 /* ---------- logo ---------- */
-function brandMark(sz = 34) { return `<img class="bmark" src="logo.png" width="${sz}" height="${sz}" alt="IRON PROGRESS" style="border-radius:${Math.round(sz * .23)}px;display:block">`; }
+function brandMark(sz = 34) { return `<img class="bmark" src="logo.png" width="${sz}" height="${sz}" alt="ENTRENIX" style="border-radius:${Math.round(sz * .23)}px;display:block">`; }
 function brandLogo(sz = 44, word = true) {
-  return `<span class="blogo">${brandMark(sz)}${word ? `<span class="bword"><b>IRON</b><i>PROGRESS</i></span>` : ''}</span>`;
+  return `<span class="blogo">${brandMark(sz)}${word ? `<span class="bword"><b>ENTRENIX</b></span>` : ''}</span>`;
 }
 /* ---------- ajustes de aspecto ---------- */
 const UIDEF = { zoom: 1, mode: 'dark', accent: '#c6ff1a', dense: false, home: { order: ['coach', 'kpis', 'semana', 'nutri', 'grid', 'peso', 'evo', 'menu', 'tools', 'tips'], hide: [] }, kpis: ['peso', 'kcal', 'racha'] };
@@ -132,7 +132,7 @@ function secKey(el) {
 }
 const _vHomeB = V.home;
 V.home = function () {
-  const raw = _vHomeB.apply(this, arguments).replace('<h1>Iron Progress</h1>', '<h1>Inicio</h1>').replace(/<h1>Hola, [^<]*<\/h1>/, () => `<h1>${dispName(true) ? 'Hola, ' + esc(dispName(true)) : 'Inicio'}</h1>`), T = document.createElement('template'); T.innerHTML = raw; const root = T.content.querySelector('.screen'); if (!root) return raw;
+  const raw = _vHomeB.apply(this, arguments).replace('<h1>Entrenix</h1>', '<h1>Inicio</h1>').replace(/<h1>Hola, [^<]*<\/h1>/, () => `<h1>${dispName(true) ? 'Hola, ' + esc(dispName(true)) : 'Inicio'}</h1>`), T = document.createElement('template'); T.innerHTML = raw; const root = T.content.querySelector('.screen'); if (!root) return raw;
   const u = uiS(), kids = [...root.children], hero = kids.find(k => k.classList.contains('today') || k.classList.contains('hero')), blocks = {}, rest = [];
   kids.forEach(el => { if (el === hero || el.classList.contains('head') || (el.classList.contains('row') && el.querySelector('.chip') && kids.indexOf(el) < 3)) return; const k = secKey(el); if (k && !blocks[k]) blocks[k] = el.outerHTML; else rest.push(el.outerHTML); });
   blocks.coach = coachCard(); blocks.kpis = kpiStrip();
