@@ -17,7 +17,7 @@ function biaCard() {
   const tiles = ['fat', 'muscleKg', 'leanKg', 'water'].map(k => { const r = BIA.find(x => x[0] === k), l = lastOf(k), d = delta(k); return `<button data-act="biaSel" data-k="${k}" style="background:var(--card2);border:1px solid ${UI.biaK === k ? 'var(--lime)' : 'var(--line)'};border-radius:14px;padding:10px;text-align:left;color:var(--tx);min-width:0"><div class="small muted">${r[1]}</div><div class="num" style="font-size:22px">${l ? fmt(r, l.y) : '—'}</div><div class="small" style="color:${dcol(r, d)}">${d == null ? '<span class="faint">1 medición</span>' : (d > 0 ? '▲ +' : d < 0 ? '▼ ' : '= ') + nf(d, dec(r)) + ' vs anterior'}</div></button>`; }).join('');
   const chips = BIA.map(r => `<button class="${UI.biaK === r[0] ? 'on' : ''}" data-act="biaSel" data-k="${r[0]}">${r[1]}</button>`).join('');
   const rows = BIA.filter(r => biaSeries(r[0]).length).map(r => { const a = biaSeries(r[0]), f = a[0].y, l = a[a.length - 1].y, d = l - f; return `<tr><td>${r[1]}</td><td>${nf(f, dec(r))}</td><td><b>${nf(l, dec(r))}</b> ${r[2]}</td><td style="color:${dcol(r, d)}">${d >= 0 ? '+' : ''}${nf(d, dec(r))}</td></tr>`; }).join('');
-  const seed = !S.settings.biaSeedDone && !S.body.some(b => b.date === '2026-12-12' && b.muscleKg != null) ? `<div class="hint small" style="margin-bottom:10px">Tienes una medición de la báscula del 12/12/2026 (63,6 kg · 9,4 % grasa · 54,7 kg músculo). <button class="btn sm primary" data-act="biaSeed">Cargarla</button> <button class="btn sm ghost" data-act="biaSkip">No</button></div>` : '';
+  const seed = '';
   return `<div class="card"><div class="ctitle"><h4>${icon('chart', 'sm')} Composición corporal</h4></div>${seed}
   <div class="small muted" style="margin-bottom:8px">Datos de báscula de impedancia: orientativos, útiles para ver tendencias. Mídete a la misma hora y en las mismas condiciones.</div>
   <button class="btn primary block" data-act="addBia">${icon('plus', 'sm')} Registrar medición de báscula</button><div class="sp12"></div>
@@ -35,7 +35,6 @@ function biaSave(r) {
   if (r.fat != null) e.fatSrc = 'Báscula de impedancia'; delete e.src; Store.touch('body');
 }
 ACT.addBia = async () => { const r = await biaForm({ date: today() }); if (!r) return; if (!['weight', 'fat', 'muscleKg', 'leanKg', 'musclePct', 'water', 'visceral', 'subcut', 'protein', 'bone', 'bmr', 'bmi'].some(k => r[k] != null)) { toast('Introduce al menos un valor', 'err'); return; } biaSave(r); toast('Medición guardada', 'ok'); render(); };
-ACT.biaSeed = () => { biaSave({ date: '2026-12-12', weight: 63.6, fat: 9.4, muscleKg: 54.7, leanKg: 57.7, musclePct: 58.6, water: 65.5, visceral: 2, subcut: 8.5, protein: 20.6, bone: 2.89, bmr: 1614, bmi: 19.2 }); S.settings.biaSeedDone = true; Store.touch('core'); toast('Medición cargada', 'ok'); render(); };
 ACT.biaSkip = () => { S.settings.biaSeedDone = true; Store.touch('core'); render(); };
 const _pBodyBia = pBody;
 pBody = function () { const h = _pBodyBia(); let c = ''; try { c = biaCard(); } catch (e) { console.error(e); } return c + h; };

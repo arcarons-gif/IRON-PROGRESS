@@ -10,7 +10,7 @@ function weightLog() {
 }
 function latestWeight() { const w = weightLog(); return w.length ? w[w.length - 1].weight : S.profile.startWeight; }
 function weightAt(date) { const w = weightLog().filter(x => x.date <= date); return w.length ? w[w.length - 1].weight : S.profile.startWeight; }
-function currentGoal() { const l = latestWeight(); return S.profile.goals.find(g => g > l + 0.001) || S.profile.goals[S.profile.goals.length - 1]; }
+function currentGoal() { const l = latestWeight(), g = S.profile.goals || []; return g.find(x => x > l + 0.001) || g[g.length - 1] || l; }
 function goalProgress() {
   const goal = currentGoal(), cur = latestWeight(), start = S.profile.startWeight;
   const pct = goal > start ? clamp((cur - start) / (goal - start) * 100, 0, 100) : 0;

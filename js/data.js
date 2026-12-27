@@ -106,11 +106,11 @@ function defaultRecipes() {
 function defaultState() {
   return {
     v: 1,
-    profile: { name: '', sex: 'Masculino', age: 30, height: 182, startWeight: 65, goals: [72, 75, 80], fatPct: null, theme: 'dark', programStart: null },
+    profile: { name: '', sex: 'Masculino', age: 30, height: 175, startWeight: 70, goals: [], fatPct: null, theme: 'dark', programStart: null },
     equipment: defaultEquipment(),
     plan: defaultPlan(),
     schedule: { weekly: Object.assign({}, DEFAULT_WEEK), moves: [] },
-    settings: { kcal: 2800, p: 140, c: 380, f: 80, water: 3000, creatine: 5, supps: [{ id: 'creatina', name: 'Creatina monohidrato', dose: '3-5 g' }, { id: 'proteina', name: 'Proteína vegetal / sin lactosa', dose: '1 cacito si hace falta' }], sound: true, vibrate: true, progOverrides: {} },
+    settings: { kcal: 2200, p: 120, c: 250, f: 70, water: 2500, creatine: 5, supps: [], sound: true, vibrate: true, progOverrides: {} },
     customFoods: [], customEx: [], exOver: {}, menuBase: null, foodPref: {}, recipes: defaultRecipes(), planner: {}, shop: { checked: {} },
     body: [], sessions: [], food: {}, daily: {}, photosMeta: [], active: null,
   };
