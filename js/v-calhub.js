@@ -66,7 +66,7 @@
       <div class="row sb"><span>Grasas</span><b style="color:${col(tot.f, T.f)}">${nf(tot.f, 0)} / ${T.f} g</b></div>
       <div class="row sb"><span>Azúcares</span><b>${sugarTxt(d)}</b></div>
       <div class="small faint" style="margin-top:6px">Verde = dentro del ±10 % del objetivo. Toca «Cambiar» en una comida para editarla.</div></div>`;
-    return h + nComer();
+    return h + nComer().replace(/<button[^>]*data-act="platePhoto"[\s\S]*?<\/button>/, '');
   }
 
   /* ---- lista de la compra desde el calendario ---- */

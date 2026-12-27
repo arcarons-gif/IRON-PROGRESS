@@ -53,10 +53,11 @@ function toOpenAIMessages(system: string, msgs: any[]) {
 }
 
 // Devuelve SIEMPRE el formato Anthropic: { content: [{type:'text'|'tool_use'...}], stop_reason }
-async function callModel(system: string, messages: any[], tools: any[], maxTokens: number): Promise<any> {
+async function callModel(system: string, messages: any[], tools: any[], maxTokens: number, extra: any = {}): Promise<any> {
   if (PROVIDER === 'openai') {
     const payload: any = { model: MODEL, max_completion_tokens: maxTokens, messages: toOpenAIMessages(system, messages) };
-    if (REASONING) payload.reasoning_effort = REASONING;
+    if (extra.json) payload.response_format = { type: 'json_object' };
+    { const re = extra.reasoning || REASONING; if (re) payload.reasoning_effort = re; }
     if (tools.length) payload.tools = tools.map((t: any) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.input_schema } }));
     const r = await fetch('https://api.openai.com/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + Deno.env.get('OPENAI_API_KEY') }, body: JSON.stringify(payload) });
     const txt = await r.text();
@@ -125,6 +126,19 @@ Deno.serve(async (req) => {
   const { data: g } = await admin.rpc('ai_hit_global', { p_day: day });
   if (g > GLOBAL) return err(503, 'El entrenador descansa por hoy: vuelve mañana', 'busy');
   if (n > limit) return err(429, plan === 'free' ? 'Has llegado al límite diario del plan gratuito. Mañana se renueva.' : 'Has llegado al límite diario.', 'limit');
+
+
+  // 3c) análisis de FOTO de comida: prompt propio (no el del entrenador), salida JSON y margen de tokens
+  if (body?.kind === 'photo') {
+    try {
+      const PHOTO_SYSTEM = 'Eres un nutricionista que analiza fotos de comida y etiquetas para una app de fitness en español. Sigues exactamente las instrucciones del usuario y respondes SOLO con el JSON pedido, sin texto antes ni después. Nunca rechaces analizar una foto de comida: si dudas, da tu mejor estimación.';
+      const out = await callModel(PHOTO_SYSTEM, msgs, [], Math.min(+body.max_tokens || 4096, 6000), { json: true, reasoning: 'low' });
+      return json(out);
+    } catch (e) {
+      const st = (e as UpErr).status || 0;
+      return err(st === 429 ? 429 : 502, st === 429 ? 'El servicio está saturado, prueba en un minuto' : 'No se pudo analizar la foto ahora', st === 429 ? 'busy' : 'upstream');
+    }
+  }
 
   // 3b) pregunta general sin respuesta guardada: respuesta SIN datos personales, que se guarda para todos
   if (emb) {

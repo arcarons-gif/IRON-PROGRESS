@@ -6,7 +6,7 @@ const AIKEY = {
   setModel(m) { try { localStorage.setItem('iron_ai_model', m); } catch (e) { } }
 };
 const proxyFetch = async (body, signal) => {
-  const c = sbCfg(), go = async () => fetch(c.url + '/functions/v1/ai-chat', { method: 'POST', signal, headers: { 'content-type': 'application/json', apikey: c.anon, Authorization: 'Bearer ' + await sbToken() }, body: JSON.stringify({ messages: body.messages, tools: body.tools, max_tokens: body.max_tokens, q: body.q }) });
+  const c = sbCfg(), go = async () => fetch(c.url + '/functions/v1/ai-chat', { method: 'POST', signal, headers: { 'content-type': 'application/json', apikey: c.anon, Authorization: 'Bearer ' + await sbToken() }, body: JSON.stringify({ messages: body.messages, tools: body.tools, max_tokens: body.max_tokens, q: body.q, kind: body.kind }) });
   let r = await go();
   if (r.status === 401) { try { const ss = sbSess(); if (ss) { ss.exp = 0; sbLS.set('iron_sb_sess', JSON.stringify(ss)); } r = await go(); } catch (e) { } }  /* token caducado: renovar y reintentar una vez */
   return r;
@@ -16,14 +16,16 @@ const aiVote = async (id, vote) => { const c = sbCfg(), t = await sbToken(); ret
 async function aiChatSample() { const s = await aiSample(true); if (s) return s; try { if (typeof sbOk === 'function' && sbOk() && sbSess()) return apiSample('chat'); } catch (e) { } return null; }
 async function aiSample(noProxy) {
   try { if (typeof claude !== 'undefined' && claude && claude.use) { const s = await claude.use('sample'); if (s) return s; } } catch (e) { }
-  if (AIKEY.get()) { const own = apiSample(), logged = (() => { try { return typeof sbOk === 'function' && sbOk() && !!sbSess(); } catch (e) { return false; } })(); return logged ? aiFallback(own, () => apiSample(noProxy ? 'chat' : true)) : own; }
+  const logged = (() => { try { return typeof sbOk === 'function' && sbOk() && !!sbSess(); } catch (e) { return false; } })();
+  if (logged && !noProxy) return apiSample(true);   /* con cuenta, la IA va por el servidor de la app: la clave propia (si hay) no se usa */
+  if (AIKEY.get()) { const own = apiSample(); return logged ? aiFallback(own, () => apiSample(noProxy ? 'chat' : true)) : own; }
   if (!noProxy) { try { if (typeof sbOk === 'function' && sbOk() && sbSess()) return apiSample(true); } catch (e) { } }
   return null;
 }
 /* clave propia caducada/inválida/sin saldo → con cuenta, se usa el servidor de la app en vez de fallar */
 function aiFallback(own, mkProxy) {
   const f = async (input, opts = {}) => { try { return await own(input, opts); } catch (e) { if (e && (e.code === 'bad_key' || e.code === 'rate_limited' || /credit|balance|saldo|invalid|clave/i.test(String(e.message)))) { try { toast('Tu clave propia no funciona: uso el servidor de la app (puedes borrarla en Perfil)', 'warn'); } catch (x) { } return mkProxy()(input, opts); } throw e; } };
-  f.limits = own.limits; f.json = async (prompt, opts = {}) => { const r = await f(String(prompt) + '\n\nResponde SOLO con JSON válido, sin texto antes ni después.', opts); let t = (r.text || '').replace(/```json|```/g, ''); const a = t.indexOf('{'), z = t.lastIndexOf('}'); if (a < 0 || z < a) throw new Error('La IA no devolvió datos válidos'); return JSON.parse(t.slice(a, z + 1)); };
+  f.limits = own.limits; f.json = async (prompt, opts = {}) => { const r = await f(String(prompt) + '\n\nResponde SOLO con JSON válido, sin texto antes ni después.', opts); let t = (r.text || '').replace(/```json|```/g, ''); const a = t.indexOf('{'), z = t.lastIndexOf('}'); if (a < 0 || z < a) { const e = new Error('La IA no devolvió datos válidos'); e.raw = t.trim().slice(0, 300); throw e; } try { return JSON.parse(t.slice(a, z + 1)); } catch (x) { const e = new Error('La IA no devolvió datos válidos'); e.raw = t.trim().slice(0, 300); throw e; } };
   return f;
 }
 const aiViaClaude = async () => { try { return !!(typeof claude !== 'undefined' && claude && claude.use && await claude.use('sample')); } catch (e) { return false; } };
@@ -36,7 +38,7 @@ function apiSample(proxy) {
     const defs = (opts.tools || []).map(t => ({ name: t.name, description: t.description, input_schema: t.inputSchema || { type: 'object', properties: {} } }));
     let text = '', faq = null;
     for (let it = 0; it < 10; it++) {
-      const body = { model: AIKEY.model(), max_tokens: 4096, messages: msgs }; if (defs.length) body.tools = defs; if (proxy === 'chat' && it === 0 && window.__chatQ) body.q = window.__chatQ;
+      const body = { model: AIKEY.model(), max_tokens: 4096, messages: msgs }; if (defs.length) body.tools = defs; if (proxy === 'chat' && it === 0 && window.__chatQ) body.q = window.__chatQ; if (opts.kind || (opts.images && opts.images.length)) body.kind = opts.kind || 'photo';
       const r = await (proxy ? proxyFetch(body, opts.signal) : fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal: opts.signal, headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify(body) }));
       if (!r.ok) { let m = ''; try { m = (await r.json()).error.message; } catch (e) { } const err = new Error(r.status === 401 ? (proxy ? 'Tu sesión ha caducado: cierra sesión y vuelve a entrar' + (m ? ' (' + m + ')' : '') : 'Clave de API no válida') : (m || 'Error ' + r.status)); err.code = r.status === 429 ? 'rate_limited' : r.status === 401 ? (proxy ? 'auth' : 'bad_key') : 'error'; throw err; }
       const j = await r.json(); if (j.faq_id) faq = j.faq_id; msgs.push({ role: 'assistant', content: j.content });
@@ -49,7 +51,7 @@ function apiSample(proxy) {
     return { text, truncated: true };
   };
   f.limits = async () => ({ images: true });
-  f.json = async (prompt, opts = {}) => { const r = await f(String(prompt) + '\n\nResponde SOLO con JSON válido, sin texto antes ni después.', opts); let t = (r.text || '').replace(/```json|```/g, ''); const a = t.indexOf('{'), z = t.lastIndexOf('}'); if (a < 0 || z < a) throw new Error('La IA no devolvió datos válidos'); return JSON.parse(t.slice(a, z + 1)); };
+  f.json = async (prompt, opts = {}) => { const r = await f(String(prompt) + '\n\nResponde SOLO con JSON válido, sin texto antes ni después.', opts); let t = (r.text || '').replace(/```json|```/g, ''); const a = t.indexOf('{'), z = t.lastIndexOf('}'); if (a < 0 || z < a) { const e = new Error('La IA no devolvió datos válidos'); e.raw = t.trim().slice(0, 300); throw e; } try { return JSON.parse(t.slice(a, z + 1)); } catch (x) { const e = new Error('La IA no devolvió datos válidos'); e.raw = t.trim().slice(0, 300); throw e; } };
   return f;
 }
 /* tarjeta en Perfil */

@@ -33,6 +33,7 @@
   }
   async function viaAI(file) {
     const before = document.querySelectorAll('.sheet').length;
+    PH.plate = true;   /* no es «fuera de dieta» */
     ACT.offPhoto && await ACT.offPhoto();
     const sh = [...document.querySelectorAll('.sheet')].pop();
     if (!sh || document.querySelectorAll('.sheet').length <= before) { try { ACT.fitOff(); } catch (e) { } return; }   // sin IA disponible: queda la búsqueda escrita
