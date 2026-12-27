@@ -15,7 +15,7 @@
     const t = today(), x = parseISO(d), lbl = (d === t ? 'Hoy' : d === addDays(t, -1) ? 'Ayer' : d === addDays(t, 1) ? 'Mañana' : '') ;
     return `<div class="row sb" style="margin:2px 0 10px"><button class="ibtn" data-act="cWeek" data-n="-1" aria-label="Día anterior">${icon('chevl')}</button><b>${lbl ? lbl + ' · ' : ''}${DN[x.getDay()]} ${x.getDate()}</b><button class="ibtn" data-act="cWeek" data-n="1" aria-label="Día siguiente">${icon('chev')}</button></div>`;
   }
-  const bigBtn = `<button class="btn primary block" data-act="eatNow" style="font-size:18px;padding:16px;margin:0 0 12px">🍽 ¿Qué estoy comiendo?</button>`;
+  const bigBtn = `<button class="btn primary block" data-act="eatNow" style="font-size:18px;padding:16px;margin:0 0 12px">🍽 Comer</button>`;
   V.nutri = function () {
     const h = prev.apply(this, arguments);
     try {
@@ -51,7 +51,7 @@
     const m = openSheet(`<h2>¿Qué estás comiendo?</h2>
     <div class="field" style="margin-bottom:6px"><input id="nu-q" placeholder="Escribe lo que comes (ej. pollo, 2 huevos y arroz)" autocomplete="off" enterkeyhint="search"></div>
     <div id="nu-res" style="margin-bottom:10px"></div>
-    <div class="col" style="gap:8px">${b('plate', '📷', 'Foto de mi plato', 'Calculo calorías y macros')}${b('off', '🔎', 'Buscar o escanear código', 'Alimentos, productos, código de barras')}${b('voice', '🎤', 'Decirlo hablando', '«Dos huevos y una tostada»')}${b('fridge', '🧊', 'De mi frigorífico', 'Lo que tienes en casa')}${b('manual', '✍️', 'A mano en el diario', 'Elegir alimento y gramos')}${b('alc', '🍺', 'Bebida alcohólica', 'Cantidad y graduación')}</div>
+    <div class="col" style="gap:8px">${b('photo', '📷', 'Hacer una foto', 'Plato, bebida, etiqueta o código de barras')}${b('voice', '🎤', 'Decirlo hablando', '«Dos huevos y una tostada»')}${b('fridge', '🧊', 'De mi frigorífico', 'Lo que tienes en casa')}${b('manual', '✍️', 'A mano en el diario', 'Elegir alimento y gramos')}${b('alc', '🍺', 'Bebida alcohólica', 'Cantidad y graduación')}</div>
     <div class="small muted" style="margin-top:12px">Se anota en <b id="nu-mn" style="color:var(--tx)">${mealName(cur)}</b> · ahora son las ${hh}. <button class="chip" data-chg-meal style="padding:4px 10px;margin-left:4px">Cambiar</button></div>
     <div class="row" id="nu-chips" style="gap:6px;flex-wrap:wrap;margin-top:8px;display:none">${chips}</div>`);
     const root = m.el, q = root.querySelector('#nu-q'), res = root.querySelector('#nu-res');
@@ -79,7 +79,7 @@
       }
       const bt = ev.target.closest('[data-a]'); if (!bt) return; m.close();
       const a = bt.dataset.a;
-      if (a === 'plate') ACT.platePhoto(); else if (a === 'off') ACT.fitOff(); else if (a === 'voice') ACT.fitVoice(); else if (a === 'fridge') ACT.fitFridge();
+      if (a === 'photo') ACT.eatPhoto(); else if (a === 'plate') ACT.platePhoto(); else if (a === 'off') ACT.fitOff(); else if (a === 'voice') ACT.fitVoice(); else if (a === 'fridge') ACT.fitFridge();
       else if (a === 'alc') ACT.drinkAdd(); else if (a === 'manual') { UI.nDate = cDay(); ACT.addFood({ dataset: { meal: mealNow() } }); }
     });
   };

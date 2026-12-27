@@ -57,7 +57,7 @@ ACT.offPhoto = async () => {
   const resHtml = r => {
     if (r.error) return `<div class="card flat" style="margin-top:10px"><div class="small amber">${esc(r.error)}</div></div>`;
     const its = r.items || [];
-    return `<div style="margin-top:12px">${r.question ? `<div class="hint small" style="margin-bottom:8px">${esc(r.question)}</div>` : ''}${its.length ? its.map((it, i) => `<div class="card" data-i="${i}"><label class="row" style="gap:8px"><input type="checkbox" data-in="${i}" checked><b class="grow">${esc(it.name)}</b></label><div class="small muted" style="margin:2px 0 8px">${esc(it.basis || '')}${it.note ? ' · ' + esc(it.note) : ''}</div>
+    return `<div style="margin-top:12px">${r.question ? `<div class="hint small" style="margin-bottom:8px">${esc(r.question)}</div>` : ''}${its.length ? its.map((it, i) => `<div class="card" data-i="${i}"><label class="row" style="gap:8px"><input type="checkbox" data-in="${i}" checked><b class="grow">${esc(it.name)}</b></label>${typeof photoMatchHtml === 'function' ? photoMatchHtml(it, i) : ''}<div class="small muted" style="margin:2px 0 8px">${esc(it.basis || '')}${it.note ? ' · ' + esc(it.note) : ''}</div>
       <div class="fgrid"><div class="field"><label>Cantidad (g/ml)</label><input inputmode="decimal" data-f="g" value="${nf(it.grams, 0)}"></div><div class="field"><label>kcal</label><input inputmode="decimal" data-f="k" value="${nf(it.kcal, 0)}"></div><div class="field"><label>Prot. (g)</label><input inputmode="decimal" data-f="p" value="${nf(it.p, 0)}"></div><div class="field"><label>Hidr. (g)</label><input inputmode="decimal" data-f="c" value="${nf(it.c, 0)}"></div><div class="field"><label>Grasa (g)</label><input inputmode="decimal" data-f="f" value="${nf(it.f, 0)}"></div></div>${(it.gluten || it.lactose || it.chocolate) ? `<div class="small"><span class="tag-al">⚠ ${[it.gluten ? 'gluten' : '', it.lactose ? 'lactosa' : '', it.chocolate ? 'chocolate' : ''].filter(Boolean).join(', ')}</span></div>` : ''}</div>`).join('') + `<button class="btn primary block" data-k="add">${icon('check', 'sm')} Añadir al diario</button>` : ''}
       <div class="field" style="margin-top:10px"><label>¿Algo está mal? Corrígeme</label><input id="phc" placeholder="Ej.: eran 40 g · era sin azúcar" autocomplete="off"></div><button class="btn block" data-k="fix">Recalcular con la corrección</button></div>`;
   };
@@ -91,7 +91,7 @@ ACT.offPhoto = async () => {
         cd.querySelectorAll('[data-f]').forEach(x => { v[x.dataset.f] = parseFloat(String(x.value).replace(',', '.')) || 0; });
         if (!(v.g > 0)) return; const per = x => x / v.g * 100;
         const food = { id: 'c_' + uid(), n: it.name, cat: PH.off ? 'Fuera de dieta' : 'Platos', k: per(v.k), p: per(v.p), c: per(v.c), f: per(v.f), al: [], warn: '', unit: null, flags: { gluten: it.gluten, lactose: it.lactose, chocolate: it.chocolate }, approx: true, custom: true, off: PH.off };
-        S.customFoods.push(food); logFood(nDate(), PH.meal, food, v.g, PH.off); n++; kc += v.k;
+        { const dbm = cd.querySelector('[data-db]'), mf = dbm && dbm.checked && typeof photoMatch === 'function' ? photoMatch(it.name) : null; if (mf) logFood(nDate(), PH.meal, mf, v.g, PH.off); else { S.customFoods.push(food); logFood(nDate(), PH.meal, food, v.g, PH.off); } } n++; kc += v.k;
       });
       if (!n) { toast('Marca al menos un alimento', 'err'); return; }
       Store.touch('core'); toast(`${n} añadido(s) · ${kcalFmt(kc)} kcal`, 'ok'); thumbs.forEach(u => URL.revokeObjectURL(u)); m.close(); render();

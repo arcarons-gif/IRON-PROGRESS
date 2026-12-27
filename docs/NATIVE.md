@@ -1,30 +1,27 @@
-# App nativa (iPhone y Android) con Capacitor
+# App nativa de Entrenix (iPhone y Android) con Capacitor
 
-Estado: **andamiaje preparado, sin probar en dispositivos reales.** La PWA sigue siendo la versión principal.
+Estado: **andamiaje preparado. El proyecto de Android se genera y los iconos/pantalla de inicio se crean solos (probado en un ordenador de pruebas). Nada se ha probado en un móvil real y iOS no se ha generado (necesita un Mac).**
 
 ## Qué hace falta
-- iPhone: Mac con Xcode y cuenta de Apple Developer (99 €/año).
-- Android: Android Studio y cuenta de Google Play (pago único de 25 USD).
+- iPhone: Mac con Xcode y cuenta de Apple Developer (≈99 $/año).
+- Android: Android Studio y cuenta de Google Play (pago único ≈25 $).
 - Node.js 20 o superior.
+- `appId` provisional: `es.entrenix.app` (en `capacitor.config.json`). Cámbialo por el definitivo ANTES de crear las cuentas de tienda: no se puede cambiar después de publicar.
 
-## Pasos
+## Pasos (la primera vez)
 1. `npm install`
-2. `npm run cap:add:ios` (y/o `npm run cap:add:android`) — solo la primera vez.
-3. `npm run cap:ios` abre Xcode (o `npm run cap:android`).
-4. Probar en el simulador y en un dispositivo real.
+2. `npm run cap:add:ios` y/o `npm run cap:add:android`
+3. `npm run assets` (genera iconos y pantalla de inicio desde `resources/`)
+4. `npm run patch:native` (añade los textos de permisos de cámara, micrófono y fotos; revisa el resultado)
+5. `npm run cap:ios` (abre Xcode) o `npm run cap:android` (abre Android Studio)
+6. Probar en simulador y en un móvil real.
+
+## Qué cambia en la versión nativa
+- **Avisos:** usan notificaciones locales nativas y suenan con la app cerrada (se programan los 14 días siguientes, máximo 60; se reponen al abrir la app).
+- El escáner de código de barras con foto funciona mejor en nativo (en iPhone Safari el navegador no trae detector).
 
 ## Tus datos
-Los datos de la PWA viven en IndexedDB del navegador y **no se trasladan solos** a la app nativa (es otro almacén).
-Antes de instalar la app nativa: Perfil → Copia de seguridad → exportar; en la app nativa: Perfil → Importar copia.
-La importación verifica la huella del archivo y deshace el cambio si algo falla.
+Los datos de la web viven en IndexedDB del navegador y **no pasan solos** a la app nativa. Antes de instalarla: Perfil → copia de seguridad → exportar; en la nativa: importar.
 
-## HealthKit y Health Connect (fase 2)
-Se añaden como plugins de Capacitor cuando se empiece esa fase. Hay que:
-- elegir y auditar un plugin mantenido (HealthKit para iOS, Health Connect para Android) y revisar su licencia;
-- declarar los permisos de lectura que se usen (pasos, sueño, peso, frecuencia cardíaca…) y los textos de uso en Info.plist / manifiesto;
-- cumplir las normas de Apple y Google para datos de salud (política de privacidad, finalidad, sin uso publicitario);
-- mapear los datos a `js/health-records.js` conservando fuente, identificador original y unidad.
-No se ha implementado todavía.
-
-## Antes de publicar
-Cambiar `appId` por el definitivo (cuando el nombre comercial esté decidido y comprobado), iconos y capturas de tienda, política de privacidad, y la ficha de privacidad de datos de la App Store.
+## Pendiente (fase 2)
+HealthKit y Health Connect (plugin mantenido y auditado, permisos y textos de uso, política de privacidad). Ver `docs/TIENDAS.md`.
