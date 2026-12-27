@@ -3,6 +3,7 @@ const T2M = t => { const [h, m] = String(t || '0:0').split(':').map(Number); ret
 const M2T = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
 const REM_DEF = { mealT: { desayuno: '08:30', media: '11:30', comida: '14:30', merienda: '16:30', cena: '20:45' }, wake: '08:00', sleep: '23:00', train: '18:00', every: 120, mealOn: true, waterOn: true, trainOn: true, cookOn: true, cookT: '12:00' };
 const MEAL_SHARE = { desayuno: .22, media: .10, comida: .30, merienda: .13, cena: .25 };
+const mealGoal = (d, k) => { const T = dayTarget(d), sh = MEAL_SHARE[k] || 0; return { k: T.k * sh, p: T.p * sh, c: T.c * sh, f: T.f * sh }; };
 const rem = () => { const s = S.settings; s.rem = s.rem || {}; const r = s.rem; Object.keys(REM_DEF).forEach(k => { if (r[k] == null) r[k] = JSON.parse(JSON.stringify(REM_DEF[k])); }); Object.keys(REM_DEF.mealT).forEach(k => { if (!r.mealT[k]) r.mealT[k] = REM_DEF.mealT[k]; }); return r; };
 const syncMealH = () => { try { const r = rem(); Object.keys(r.mealT).forEach(k => { MEAL_H[k] = T2M(r.mealT[k]) / 60; }); } catch (e) { } };
 syncMealH();
