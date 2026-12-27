@@ -33,6 +33,26 @@
     return ev.sort((x, y) => x.m - y.m);
   }
 
+
+  /* ---- app nativa (Capacitor): notificaciones locales que suenan con la app cerrada ---- */
+  const NL = () => { try { const C = window.Capacitor; return C && C.isNativePlatform && C.isNativePlatform() ? C.Plugins.LocalNotifications : null; } catch (e) { return null; } };
+  let _ns = 0;
+  async function nativeSync() {
+    const N = NL(); if (!N) return; const a = cfg();
+    try {
+      const pend = await N.getPending(); if (pend.notifications && pend.notifications.length) await N.cancel({ notifications: pend.notifications.map(n => ({ id: n.id })) });
+      if (!a.master) return;
+      let pm = await N.checkPermissions(); if (pm.display !== 'granted') pm = await N.requestPermissions(); if (pm.display !== 'granted') return;
+      const now = Date.now(), all = [];
+      for (let i = 0; i < 14; i++) { const d = addDays(today(), i), [y, mo, da] = d.split('-').map(Number); build(d).forEach(e => { const at = new Date(y, mo - 1, da, Math.floor(e.m / 60), e.m % 60, 0); if (at.getTime() > now) all.push({ at, title: e.title, body: e.body }); }); }
+      all.sort((x, y) => x.at - y.at);
+      /* iOS admite como máximo 64 pendientes: programamos las más próximas y se reponen al abrir la app */
+      await N.schedule({ notifications: all.slice(0, 60).map((n, i) => ({ id: i + 1, title: n.title, body: n.body, schedule: { at: n.at, allowWhileIdle: true } })) });
+    } catch (e) { }
+  }
+  const nativeSoon = () => { clearTimeout(_ns); _ns = setTimeout(nativeSync, 600); };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) nativeSoon(); }); setTimeout(nativeSoon, 3000);
+
   /* ---- 1) notificaciones del dispositivo ---- */
   const supported = () => 'Notification' in window;
   const perm = () => supported() ? Notification.permission : 'unsupported';
@@ -46,7 +66,7 @@
   }
   function tick() {
     try {
-      const a = cfg(); if (!a.master || perm() !== 'granted') return;
+      const a = cfg(); if (NL() || !a.master || perm() !== 'granted') return;
       const now = new Date(), m = now.getHours() * 60 + now.getMinutes(), f = fired();
       build(today()).forEach(e => { if (e.m <= m && m - e.m <= 15 && !f.includes(e.id)) { f.push(e.id); show(e.title, e.body, e.id); Store.touch('core'); } });
     } catch (e) { }
@@ -79,12 +99,12 @@
   }
   V.avisos = function () {
     const a = cfg(), r = rem(), p = perm();
-    const permTxt = p === 'granted' ? '<span style="color:var(--lime)">✔ Permiso concedido</span>' : p === 'denied' ? '<span class="amber">Bloqueado: actívalo en Ajustes del iPhone → Notificaciones → Entrenix</span>' : p === 'unsupported' ? '<span class="amber">Este navegador no admite notificaciones. En iPhone, instala la app: Compartir → Añadir a pantalla de inicio.</span>' : 'Falta dar permiso';
+    const permTxt = NL() ? '<span style="color:var(--lime)">✔ Notificaciones nativas: suenan con la app cerrada</span>' : p === 'granted' ? '<span style="color:var(--lime)">✔ Permiso concedido</span>' : p === 'denied' ? '<span class="amber">Bloqueado: actívalo en Ajustes del iPhone → Notificaciones → Entrenix</span>' : p === 'unsupported' ? '<span class="amber">Este navegador no admite notificaciones. En iPhone, instala la app: Compartir → Añadir a pantalla de inicio.</span>' : 'Falta dar permiso';
     let h = `<div class="screen">${backHead('Avisos', 'Recordatorios del dispositivo')}`;
     h += `<div class="card"><div class="row sb"><div><b>Avisos activados</b><div class="small muted">Interruptor general</div></div>${tog(a.master, 'avMaster')}</div>
       <div class="small" style="margin-top:8px">${permTxt}</div>
-      ${p !== 'granted' && p !== 'unsupported' && p !== 'denied' ? '<button class="btn primary block" style="margin-top:8px" data-act="avPerm">🔔 Permitir notificaciones</button>' : ''}
-      ${p === 'granted' ? '<button class="btn block" style="margin-top:8px" data-act="avTest">Probar un aviso ahora</button>' : ''}</div>`;
+      ${!NL() && p !== 'granted' && p !== 'unsupported' && p !== 'denied' ? '<button class="btn primary block" style="margin-top:8px" data-act="avPerm">🔔 Permitir notificaciones</button>' : ''}
+      ${!NL() && p === 'granted' ? '<button class="btn block" style="margin-top:8px" data-act="avTest">Probar un aviso ahora</button>' : ''}</div>`;
     h += `<div class="card"><h4>Qué quieres que te avise</h4>${CATS.map(c => `<div class="row sb" style="padding:10px 0;border-top:1px solid var(--line)"><div style="min-width:0"><b>${c[1]} ${c[2]}</b><div class="small muted">${c[3]}</div></div>${tog(a.cats[c[0]], 'avCat', `data-k="${c[0]}"`)}</div>`).join('')}</div>`;
     h += `<div class="card"><h4>Horas</h4>
       ${MEALS.map(([k, nm]) => `<div class="row sb" style="padding:6px 0"><span>${nm}</span><input class="inp" type="time" value="${r.mealT[k]}" data-chg="avMealT" data-k="${k}" style="width:112px;min-height:40px"></div>`).join('')}
@@ -97,29 +117,29 @@
       <div class="row sb" style="padding:6px 0"><span>Pesarte: hora</span><input class="inp" type="time" value="${a.weighT}" data-chg="avWeigh" data-k="weighT" style="width:112px;min-height:40px"></div>
       <div class="small faint" style="margin-top:6px">Estas horas son las mismas de tu plan de comidas y recordatorios.</div></div>`;
     h += `<div class="card"><h4>💊 Horas de tus suplementos</h4>${suppRows()}</div>`;
-    h += `<div class="card"><h4>📅 Que avise aunque la app esté cerrada</h4><p class="small muted" style="margin:6px 0 10px">Una web no puede despertar el móvil sola cuando está cerrada. Para eso, añade los avisos de los próximos 28 días a tu Calendario: el iPhone los lanzará siempre. Si cambias algo aquí, vuelve a generar el archivo (se actualizan sin duplicarse).</p><button class="btn primary block" data-act="avIcs">⬇️ Crear archivo para Calendario</button></div>`;
+    if (!NL()) h += `<div class="card"><h4>📅 Que avise aunque la app esté cerrada</h4><p class="small muted" style="margin:6px 0 10px">Una web no puede despertar el móvil sola cuando está cerrada. Para eso, añade los avisos de los próximos 28 días a tu Calendario: el iPhone los lanzará siempre. Si cambias algo aquí, vuelve a generar el archivo (se actualizan sin duplicarse).</p><button class="btn primary block" data-act="avIcs">⬇️ Crear archivo para Calendario</button></div>`;
     h += `<p class="small faint">Las notificaciones de arriba funcionan con la app abierta o en segundo plano. Los avisos se calculan en tu dispositivo y no se envían a ningún servidor.</p></div>`;
     return h;
   };
   ACT.avOpen = () => navTo({ name: 'avisos' });
   ACT.avMaster = async () => {
-    const a = cfg();
+    const a = cfg(); nativeSoon();
     if (!a.master) { if (supported() && perm() === 'default') { try { await Notification.requestPermission(); } catch (e) { } } a.master = true; if (perm() !== 'granted') toast(supported() ? 'Falta el permiso de notificaciones' : 'Este navegador no admite notificaciones; usa el calendario', 'err'); }
     else a.master = false;
     Store.touch('core'); render();
   };
   ACT.avPerm = async () => { try { await Notification.requestPermission(); } catch (e) { } render(); };
   ACT.avTest = async () => { const ok = await show('🔔 Entrenix', 'Así te avisaré. ¡Funciona!', 'test'); if (!ok) toast('No se pudo mostrar el aviso', 'err'); };
-  ACT.avCat = el => { const a = cfg(); a.cats[el.dataset.k] = !a.cats[el.dataset.k]; Store.touch('core'); render(); };
-  CHG.avMealT = el => { rem().mealT[el.dataset.k] = el.value || rem().mealT[el.dataset.k]; try { syncMealH(); } catch (e) { } Store.touch('core'); render(); };
-  CHG.avTime = el => { rem()[el.dataset.k] = el.value || rem()[el.dataset.k]; Store.touch('core'); render(); };
-  CHG.avLead = el => { cfg()[el.dataset.k] = +el.value; Store.touch('core'); render(); };
-  CHG.avWeigh = el => { const a = cfg(); a[el.dataset.k] = el.dataset.k === 'weighDow' ? +el.value : (el.value || a.weighT); Store.touch('core'); render(); };
+  ACT.avCat = el => { const a = cfg(); a.cats[el.dataset.k] = !a.cats[el.dataset.k]; Store.touch('core'); nativeSoon(); render(); };
+  CHG.avMealT = el => { nativeSoon(); rem().mealT[el.dataset.k] = el.value || rem().mealT[el.dataset.k]; try { syncMealH(); } catch (e) { } Store.touch('core'); render(); };
+  CHG.avTime = el => { nativeSoon(); rem()[el.dataset.k] = el.value || rem()[el.dataset.k]; Store.touch('core'); render(); };
+  CHG.avLead = el => { nativeSoon(); cfg()[el.dataset.k] = +el.value; Store.touch('core'); render(); };
+  CHG.avWeigh = el => { nativeSoon(); const a = cfg(); a[el.dataset.k] = el.dataset.k === 'weighDow' ? +el.value : (el.value || a.weighT); Store.touch('core'); render(); };
   ACT.avSuppAdd = async el => {
     const r = await formDlg({ title: 'Hora del suplemento', fields: [{ name: 't', label: 'Hora', type: 'time', value: '09:00', required: true }] }); if (!r) return;
-    const a = cfg(), id = el.dataset.id; const l = a.supp[id] = a.supp[id] || []; if (!l.includes(r.t)) l.push(r.t); l.sort(); a.cats.supps = true; Store.touch('core'); render();
+    const a = cfg(), id = el.dataset.id; const l = a.supp[id] = a.supp[id] || []; if (!l.includes(r.t)) l.push(r.t); l.sort(); a.cats.supps = true; nativeSoon(); Store.touch('core'); render();
   };
-  ACT.avSuppDel = el => { const l = cfg().supp[el.dataset.id] || []; l.splice(+el.dataset.i, 1); Store.touch('core'); render(); };
+  ACT.avSuppDel = el => { nativeSoon(); const l = cfg().supp[el.dataset.id] || []; l.splice(+el.dataset.i, 1); Store.touch('core'); render(); };
 
   /* ---- accesos: Perfil y Entreno/Nutrición ---- */
   const _pf = V.profile;
@@ -128,5 +148,5 @@
     const card = `<div class="card"><div class="row sb"><div><h4 style="margin:0">🔔 Avisos y recordatorios</h4><div class="small muted">Comidas, suplementos, entreno, agua… ${a.master ? 'Activados' : 'Desactivados'}</div></div><button class="btn sm primary" data-act="avOpen">Configurar</button></div></div>`;
     const i = h.lastIndexOf('</div>'); return i < 0 ? h + card : h.slice(0, i) + card + h.slice(i);
   };
-  window.Avisos = { build, icsText };
+  window.Avisos = { build, icsText, nativeSync };
 })();

@@ -7,7 +7,7 @@ UI.sub.train = 'hoy';
 .tday .nm{font-family:var(--fd);font-size:40px;font-weight:800;line-height:1.02;margin:6px 0 4px}
 .tday .meta{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 16px}
 .tday .go{width:100%;min-height:68px;border-radius:18px;font-size:20px;font-weight:800;letter-spacing:.04em}
-.tday.rest{background:var(--card)}
+.tday.restday{background:var(--card)}
 .tday .go[disabled]{background:var(--card2);color:var(--tx3);border-color:var(--line)}
 .wkstrip{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:4px}
 .wkstrip div{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 0;border-radius:12px;background:var(--card2);font-size:12px;color:var(--tx3)}
@@ -57,7 +57,7 @@ function trainToday() {
     const d = dayOf(nw.dayId);
     h += `<div class="card hero tday"><div class="lbl">Hoy · ${esc(fmtDate(t, { weekday: 'long', day: 'numeric', month: 'long' }))}</div><div class="nm">${esc(d.name)}</div><div class="muted">${esc(d.focus || '')}</div><div class="meta"><span class="chip lime">${d.items.length} ejercicios</span><span class="chip">≈ ${estMin(d)} min</span><span class="chip">RIR ${ph.rir}</span></div><button class="btn primary go" data-act="startWorkout" data-day="${d.id}">▶ ENTRENAR</button><button class="btn ghost block" style="margin-top:6px" data-act="trChoose">Elegir otra sesión</button></div>`;
   } else {
-    h += `<div class="card tday rest"><div class="lbl">Hoy · ${esc(fmtDate(t, { weekday: 'long', day: 'numeric', month: 'long' }))}</div><div class="nm">Día de descanso</div><div class="muted">${nw ? `Próximo: <b>${esc(dayOf(nw.dayId).name)}</b> · ${esc(fmtDate(nw.date, { weekday: 'long', day: 'numeric' }))}` : 'No hay sesiones programadas.'}</div><div class="meta"></div><button class="btn primary go" data-act="trChoose">Entrenar igualmente</button></div>`;
+    h += `<div class="card tday restday"><div class="lbl">Hoy · ${esc(fmtDate(t, { weekday: 'long', day: 'numeric', month: 'long' }))}</div><div class="nm">Día de descanso</div><div class="muted">${nw ? `Próximo: <b>${esc(dayOf(nw.dayId).name)}</b> · ${esc(fmtDate(nw.date, { weekday: 'long', day: 'numeric' }))}` : 'No hay sesiones programadas.'}</div><div class="meta"></div><button class="btn primary go" data-act="trChoose">Entrenar igualmente</button></div>`;
   }
   h += `<div class="card"><div class="ctitle"><h4>Esta semana</h4><span class="small faint">Semana ${wk > 0 ? wk : '—'} de 12 · ${esc(ph.name)}</span></div>${wkStrip()}</div>`;
   const last = S.sessions.length ? S.sessions[S.sessions.length - 1] : null;

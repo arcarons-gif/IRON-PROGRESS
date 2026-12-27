@@ -45,17 +45,38 @@
     } catch (e) { console.error('nutri3', e); return h; }
   };
   ACT.eatNow = () => {
-    const cur = mealNow(), auto = mealByHour();
+    const cur = mealNow(), now = new Date(), hh = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
     const chips = MEALS.map(([k, n]) => `<button class="chip ${k === cur ? 'lime' : ''}" data-meal="${k}" style="padding:8px 10px">${n}</button>`).join('');
     const b = (a, ic, t, s) => `<button class="btn block" data-a="${a}" style="justify-content:flex-start;gap:12px;text-align:left"><span style="font-size:22px">${ic}</span><span><b>${t}</b><span class="small faint" style="display:block;font-weight:400">${s}</span></span></button>`;
     const m = openSheet(`<h2>¿Qué estás comiendo?</h2>
-    <div class="small muted" style="margin-bottom:6px">Se anota en <b id="nu-mn" style="color:var(--tx)">${mealName(cur)}</b> (${MR[cur]}) según la hora. Cámbialo si quieres:</div>
-    <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:12px">${chips}</div>
-    <div class="col" style="gap:8px">${b('plate', '📷', 'Foto de mi plato', 'Calculo calorías y macros')}${b('off', '🔎', 'Buscar o escanear código', 'Alimentos, productos, código de barras')}${b('voice', '🎤', 'Decirlo hablando', '«Dos huevos y una tostada»')}${b('fridge', '🧊', 'De mi frigorífico', 'Lo que tienes en casa')}${b('manual', '✍️', 'A mano en el diario', 'Elegir alimento y gramos')}${b('alc', '🍺', 'Bebida alcohólica', 'Cantidad y graduación')}</div>`);
-    const root = m.el;
-    root.addEventListener('click', ev => {
+    <div class="field" style="margin-bottom:6px"><input id="nu-q" placeholder="Escribe lo que comes (ej. pollo, 2 huevos y arroz)" autocomplete="off" enterkeyhint="search"></div>
+    <div id="nu-res" style="margin-bottom:10px"></div>
+    <div class="col" style="gap:8px">${b('plate', '📷', 'Foto de mi plato', 'Calculo calorías y macros')}${b('off', '🔎', 'Buscar o escanear código', 'Alimentos, productos, código de barras')}${b('voice', '🎤', 'Decirlo hablando', '«Dos huevos y una tostada»')}${b('fridge', '🧊', 'De mi frigorífico', 'Lo que tienes en casa')}${b('manual', '✍️', 'A mano en el diario', 'Elegir alimento y gramos')}${b('alc', '🍺', 'Bebida alcohólica', 'Cantidad y graduación')}</div>
+    <div class="small muted" style="margin-top:12px">Se anota en <b id="nu-mn" style="color:var(--tx)">${mealName(cur)}</b> · ahora son las ${hh}. <button class="chip" data-chg-meal style="padding:4px 10px;margin-left:4px">Cambiar</button></div>
+    <div class="row" id="nu-chips" style="gap:6px;flex-wrap:wrap;margin-top:8px;display:none">${chips}</div>`);
+    const root = m.el, q = root.querySelector('#nu-q'), res = root.querySelector('#nu-res');
+    let found = [], t = 0;
+    const draw = () => {
+      const v = q.value.trim(); if (v.length < 2) { res.innerHTML = ''; found = []; return; }
+      const low = v.toLowerCase();
+      found = allFoods().filter(f => f.n.toLowerCase().includes(low) || (f.cat || '').toLowerCase().includes(low)).sort((a, b2) => (prefScore(b2.id) - prefScore(a.id)) || a.n.localeCompare(b2.n, 'es')).slice(0, 6);
+      res.innerHTML = found.map((f, i) => `<button class="li" data-f="${i}"><div class="grow"><div class="t">${esc(f.n)}</div><div class="s">${kcalFmt(f.k)} kcal /100 g</div></div></button>`).join('')
+        + `<div class="row" style="gap:8px;margin-top:6px"><button class="btn sm" data-q="web" style="flex:1">🔎 Buscar en internet</button>${window.__chatAsk ? '<button class="btn sm" data-q="ai" style="flex:1">✨ Que lo entienda la IA</button>' : ''}</div>`;
+    };
+    q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(draw, 120); });
+    q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); draw(); try { q.blur(); } catch (x) { } } });
+    root.addEventListener('click', async ev => {
+      if (ev.target.closest('[data-chg-meal]')) { root.querySelector('#nu-chips').style.display = 'flex'; ev.target.closest('[data-chg-meal]').remove(); return; }
       const c = ev.target.closest('[data-meal]');
       if (c) { UI.mealPick = { k: c.dataset.meal, t: Date.now() }; root.querySelectorAll('[data-meal]').forEach(x => x.classList.toggle('lime', x === c)); const n = root.querySelector('#nu-mn'); if (n) n.textContent = mealName(c.dataset.meal); return; }
+      const fb = ev.target.closest('[data-f]');
+      if (fb) { const f = found[+fb.dataset.f]; if (!f) return; m.close(); if (!(await flagCheck(f))) return; const g = await askGrams(f); if (!g) return; const d = cDay(), meal = mealNow(); logFood(d, meal, f, g); toast('Añadido a ' + mealName(meal).toLowerCase(), 'ok'); render(); return; }
+      const qb = ev.target.closest('[data-q]');
+      if (qb) {
+        const v = q.value.trim(); m.close();
+        if (qb.dataset.q === 'ai') { window.__chatAsk && window.__chatAsk('He comido: ' + v + '. Anótalo en mi diario de hoy (' + mealName(mealNow()).toLowerCase() + '), estimando si hace falta.'); return; }
+        ACT.fitOff(); setTimeout(() => { try { const sh = [...document.querySelectorAll('.sheet')].pop(), i = sh.querySelector('#offq'); i.value = v; sh.querySelector('[data-go]').click(); } catch (e) { } }, 60); return;
+      }
       const bt = ev.target.closest('[data-a]'); if (!bt) return; m.close();
       const a = bt.dataset.a;
       if (a === 'plate') ACT.platePhoto(); else if (a === 'off') ACT.fitOff(); else if (a === 'voice') ACT.fitVoice(); else if (a === 'fridge') ACT.fitFridge();

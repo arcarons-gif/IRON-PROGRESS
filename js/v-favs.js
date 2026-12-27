@@ -37,7 +37,7 @@
       const sh = [...document.querySelectorAll('.sheet')].pop(), col = sh && sh.querySelector('.col'); if (!col) return r;
       const b = document.createElement('button'); b.className = 'btn block'; b.style.cssText = 'justify-content:flex-start;gap:12px;text-align:left'; b.dataset.favbtn = '1';
       b.innerHTML = '<span style="font-size:22px">⭐</span><span><b>Favoritos y más usados</b><span class="small faint" style="display:block;font-weight:400">Repite lo de siempre en dos toques</span></span>';
-      b.addEventListener('click', e => { e.stopPropagation(); const sheetEl = b.closest('.sheet'); closeAllSheets(); ACT.favOpen(); }); col.insertBefore(b, col.firstChild);
+      b.addEventListener('click', e => { e.stopPropagation(); const sheetEl = b.closest('.sheet'); closeAllSheets(); ACT.favOpen(); }); col.insertBefore(b, col.children[1] || null);
     } catch (e) { }
     return r;
   };

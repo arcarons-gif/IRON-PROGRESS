@@ -9,7 +9,16 @@ const MEALS = [['desayuno', 'Desayuno'], ['media', 'Media mañana'], ['comida', 
 /* Franja de comida según la hora (cuando se sube una foto o se añade algo «ahora»):
    08:00–10:59 desayuno · 11:00–12:59 media mañana · 13:00–14:59 comida · 15:00–16:59 merienda · 17:00–22:00 cena.
    Antes de las 8 cuenta como desayuno y después de las 22:00 como cena. */
-const mealByHour = (dt = new Date()) => { const m = dt.getHours() * 60 + dt.getMinutes(); return m < 660 ? 'desayuno' : m < 780 ? 'media' : m < 900 ? 'comida' : m < 1020 ? 'merienda' : 'cena'; };
+const mealByHour = (dt = new Date()) => {
+  const h = dt.getHours() + dt.getMinutes() / 60;
+  let H = { desayuno: 8.5, media: 11.5, comida: 14.5, merienda: 16.5, cena: 20.75 };
+  try { if (typeof MEAL_H !== 'undefined' && MEAL_H.desayuno != null) H = MEAL_H; } catch (e) { }
+  // la comida actual es la última cuya hora ya ha llegado (con 45 min de margen por delante)
+  if (h < 5) return "cena";
+  let cur = "desayuno";
+  for (const [k] of MEALS) { if (h + 0.75 >= H[k]) cur = k; }
+  return cur;
+};
 const mealNow = () => (typeof UI !== 'undefined' && UI.mealPick && Date.now() - UI.mealPick.t < 300000) ? UI.mealPick.k : mealByHour();
 const DIFFS = [['facil', 'Fácil'], ['adecuada', 'Adecuada'], ['dura', 'Dura'], ['limite', 'Al límite']];
 
