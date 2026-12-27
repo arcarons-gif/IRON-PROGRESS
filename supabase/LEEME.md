@@ -1,4 +1,4 @@
-# Conectar IRON PROGRESS con Supabase (cuentas y sincronización)
+# Conectar ENTRENIX con Supabase (cuentas y sincronización)
 
 1. Crea una cuenta en https://supabase.com y un proyecto nuevo. Región: **Frankfurt (eu-central-1)** o **Ireland**. Anota la contraseña de la base de datos.
 2. En el proyecto: **SQL Editor → New query**, pega el contenido de `schema.sql` y pulsa **Run**.

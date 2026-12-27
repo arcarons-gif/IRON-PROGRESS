@@ -1,4 +1,4 @@
--- IRON PROGRESS · esquema de Supabase
+-- ENTRENIX · esquema de Supabase
 -- Pégalo entero en Supabase → SQL Editor → Run. Se puede ejecutar más de una vez.
 
 create table if not exists public.user_data (
