@@ -1,0 +1,7 @@
+{
+  "appId": "app.ironprogress.dev",
+  "appName": "IRON PROGRESS",
+  "webDir": "www",
+  "server": { "androidScheme": "https", "iosScheme": "capacitor" },
+  "ios": { "contentInset": "always" }
+}

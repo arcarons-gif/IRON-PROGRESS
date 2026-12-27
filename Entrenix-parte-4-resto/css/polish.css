@@ -1,0 +1,96 @@
+/* polish.css — capa de diseño: más aire, más profundidad, menos «caja» (se carga después de app.css) */
+:root{--r:22px;--r2:14px;--glow:0 0 0 1px rgba(198,255,26,.25),0 8px 28px rgba(198,255,26,.18);
+ --cardbg:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.012));--shadow:0 10px 34px rgba(0,0,0,.42)}
+[data-theme=light]{--cardbg:linear-gradient(180deg,#fff,#fbfcf9);--shadow:0 10px 30px rgba(30,40,10,.10)}
+body{background:radial-gradient(900px 420px at 85% -80px,rgba(198,255,26,.075),transparent 60%),radial-gradient(700px 400px at -10% 12%,rgba(90,169,255,.05),transparent 60%),var(--bg);background-attachment:fixed}
+[data-theme=light] body{background:radial-gradient(900px 420px at 85% -80px,rgba(143,204,0,.12),transparent 60%),var(--bg)}
+/* títulos */
+h1{font-size:38px;letter-spacing:.3px}
+.head .sub{font-size:13px;color:var(--tx3);letter-spacing:.2px;margin-bottom:2px}
+h4{font-size:13px;letter-spacing:1.1px;color:var(--tx2)}
+/* tarjetas */
+.card{background:var(--cardbg),var(--card);border-radius:var(--r);padding:18px;border:1px solid rgba(255,255,255,.07);box-shadow:var(--shadow);margin-bottom:14px}
+[data-theme=light] .card{border-color:var(--line)}
+.card .ctitle{margin-bottom:12px}
+.card.hero{background:radial-gradient(420px 220px at 100% 0,rgba(198,255,26,.14),transparent 65%),var(--cardbg),var(--card);border-color:rgba(198,255,26,.22)}
+/* botones */
+.btn{min-height:50px;border-radius:16px;font-weight:650;border-color:rgba(255,255,255,.08);transition:transform .12s,box-shadow .2s,background .2s}
+.btn:active{transform:scale(.975)}
+.btn.primary{background:linear-gradient(180deg,#d6ff4d,#b8f000);border-color:transparent;box-shadow:0 8px 22px rgba(198,255,26,.28),inset 0 1px 0 rgba(255,255,255,.45);letter-spacing:.2px}
+[data-theme=light] .btn.primary{background:linear-gradient(180deg,#a5de1c,#86bf00);color:#0a0a0b;box-shadow:0 8px 20px rgba(110,160,0,.28)}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--tx2)}
+.btn.sm{min-height:38px;border-radius:12px;padding:0 14px;font-size:13.5px}
+.btn.big{min-height:58px;font-size:17px}
+/* segmentos y chips */
+.seg{gap:8px;padding-bottom:12px}
+.seg button{padding:10px 16px;border-radius:99px;background:var(--card);border-color:rgba(255,255,255,.07);font-size:14px}
+.seg button.on{background:linear-gradient(180deg,#d6ff4d,#b8f000);box-shadow:0 6px 18px rgba(198,255,26,.25)}
+.chip.lime{background:var(--limeSoft);border-color:rgba(198,255,26,.4);color:var(--lime)}
+/* barras y anillos */
+.bar{height:10px;border:0;background:rgba(255,255,255,.07)}
+[data-theme=light] .bar{background:rgba(0,0,0,.07)}
+.bar>i{background:linear-gradient(90deg,var(--lime2),var(--lime));box-shadow:0 0 12px rgba(198,255,26,.4)}
+.bar.red>i{background:linear-gradient(90deg,#ff3b43,var(--red));box-shadow:0 0 12px rgba(255,90,95,.35)}
+.bar.amber>i{background:linear-gradient(90deg,#f59a00,var(--amber));box-shadow:0 0 12px rgba(255,176,32,.35)}
+.bar.blue>i{background:linear-gradient(90deg,#3d8fff,var(--blue));box-shadow:0 0 12px rgba(90,169,255,.35)}
+.macro{gap:6px}.macro .top{font-size:13px;color:var(--tx2)}.macro .top b{color:var(--tx)}
+.ring circle.fg{stroke:var(--lime);filter:drop-shadow(0 0 6px rgba(198,255,26,.5));stroke-linecap:round}
+.ring circle.bg{stroke:rgba(255,255,255,.07)}
+.stat .v{font-family:var(--fd);font-size:44px;line-height:1;letter-spacing:.3px}
+.stat .v small{font-size:15px;color:var(--tx3);margin-left:4px;font-weight:600}
+.stat .l{margin-top:4px;color:var(--tx2);font-size:13px}
+/* acordeones */
+details.acc{background:var(--cardbg),var(--card);border:1px solid rgba(255,255,255,.07);border-radius:var(--r);margin-bottom:12px;overflow:hidden;box-shadow:var(--shadow)}
+[data-theme=light] details.acc{border-color:var(--line)}
+details.acc>summary{padding:16px 18px;list-style:none}
+details.acc>summary::-webkit-details-marker{display:none}
+details.acc .acc-b{padding:0 18px 16px}
+/* barra inferior más fina y elegante */
+#nav .bar-nav{border-radius:26px;padding:6px;background:rgba(20,21,24,.78);backdrop-filter:blur(22px) saturate(1.6);border-color:rgba(255,255,255,.08);box-shadow:0 12px 40px rgba(0,0,0,.55)}
+[data-theme=light] #nav .bar-nav{background:rgba(255,255,255,.82)}
+#nav button{padding:9px 0 7px;border-radius:20px;font-size:10.5px;letter-spacing:.2px}
+#nav button.on{background:linear-gradient(180deg,#d6ff4d,#b8f000);box-shadow:0 6px 16px rgba(198,255,26,.3)}
+/* botón del entrenador: pequeño y discreto */
+#chatFab{padding:0!important;width:54px!important;height:54px!important;min-width:0!important;border-radius:50%!important;justify-content:center!important;gap:0!important;box-shadow:0 8px 24px rgba(198,255,26,.35)!important}
+#chatFab .fl{display:none!important}
+#chatFab .fa{margin:0!important;width:auto!important;height:auto!important;background:none!important}
+/* accesos rápidos de Inicio */
+.qlinks{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}
+.qtile{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:18px;text-align:left;background:var(--cardbg),var(--card);border:1px solid rgba(255,255,255,.07);box-shadow:var(--shadow);min-height:62px}
+[data-theme=light] .qtile{border-color:var(--line)}
+.qtile .qi{font-size:24px;width:42px;height:42px;display:flex;align-items:center;justify-content:center;border-radius:14px;background:var(--limeSoft)}
+.qtile b{display:block;font-size:15px}.qtile small{display:block;color:var(--tx3);font-size:12px;font-weight:500}
+.modechip{display:inline-flex;align-items:center;gap:6px;margin:0 0 12px;padding:7px 13px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-size:13px;font-weight:600;color:var(--tx2)}
+.modechip span{color:var(--tx3);font-weight:500}
+/* entrada suave de pantallas */
+@keyframes upin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.screen>*{animation:upin .38s cubic-bezier(.2,.8,.2,1) both}
+.screen>*:nth-child(2){animation-delay:.04s}.screen>*:nth-child(3){animation-delay:.08s}.screen>*:nth-child(4){animation-delay:.12s}.screen>*:nth-child(5){animation-delay:.16s}.screen>*:nth-child(n+6){animation-delay:.2s}
+@media (prefers-reduced-motion:reduce){.screen>*{animation:none}.btn:active{transform:none}}
+/* hojas (sheets) */
+.sheet,.modal{border-radius:26px 26px 0 0}
+input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{border-radius:14px}
+.seg button{display:inline-flex;flex-direction:row;align-items:center;gap:6px;padding:9px 14px;font-size:13.5px;white-space:nowrap}
+/* un solo botón protagonista por pantalla: los primarios dentro de tarjetas pasan a tono suave */
+.screen .card:not(.hero) .btn.primary:not(.big){background:var(--limeSoft);color:var(--lime);border:1px solid rgba(198,255,26,.35);box-shadow:none}
+[data-theme=light] .screen .card:not(.hero) .btn.primary:not(.big){color:#4a7000;background:rgba(143,204,0,.16);border-color:rgba(110,160,0,.4)}
+/* series de entrenamiento: que el peso y las reps nunca se corten */
+.set{grid-template-columns:24px minmax(0,1.15fr) minmax(0,1fr) 52px;gap:6px}
+.step button{width:28px}
+.step input{font-size:22px;min-width:3ch}
+.chk-btn{width:52px}
+.card.tday{padding:20px}
+/* teclado: las hojas se colocan encima del teclado y se desplazan por dentro, así los resultados no quedan tapados */
+.sheet:not(.center){bottom:var(--kb,0px);max-height:calc(var(--vvh,100vh) - 14px);padding-bottom:calc(22px + var(--sab))}
+.sheet.center{max-height:calc(var(--vvh,100vh) - 24px);top:calc(50% - var(--kb,0px)/2)}
+body.kb-open .sheet:not(.center){padding-bottom:16px;border-radius:22px 22px 0 0}
+.sheet{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#navtoggle{right:auto!important;left:14px}
+.qlinks .qtile:last-child:nth-child(odd){grid-column:1/-1}
+/* tema claro: pistas de anillos y barras visibles, sin brillos excesivos */
+[data-theme=light] .ring circle.bg{stroke:rgba(16,17,19,.10)}
+[data-theme=light] .ring circle.fg{filter:drop-shadow(0 0 4px rgba(118,173,0,.35))}
+[data-theme=light] .bar{background:rgba(16,17,19,.08);border-color:transparent}
+[data-theme=light] .bar>i{box-shadow:none}
+[data-theme=light] .seg button.on,[data-theme=light] .chip.on{color:var(--limeInk)}
+.set .n.dr{color:#7cc4ff}.set .n.fl{color:#ff8a65}
