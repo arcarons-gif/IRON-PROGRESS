@@ -1,7 +1,22 @@
 {
-  "appId": "app.ironprogress.dev",
-  "appName": "IRON PROGRESS",
+  "appId": "es.entrenix.app",
+  "appName": "Entrenix",
   "webDir": "www",
-  "server": { "androidScheme": "https", "iosScheme": "capacitor" },
-  "ios": { "contentInset": "always" }
+  "server": {
+    "androidScheme": "https",
+    "iosScheme": "capacitor"
+  },
+  "ios": {
+    "contentInset": "always"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_icon",
+      "iconColor": "#7CFF3C"
+    },
+    "SplashScreen": {
+      "launchAutoHide": true,
+      "backgroundColor": "#0A0A0B"
+    }
+  }
 }
