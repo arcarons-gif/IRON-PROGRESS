@@ -257,6 +257,8 @@ async function makeBackup(withPhotos = true) {
   const photos = withPhotos ? await Photos.all() : [];
   if (withPhotos) {
     const ids = new Set(photos.map(p => p.id));
+    const expected = new Set((st.photosMeta || []).map(p => p.id));
+    if (ids.size !== photos.length || expected.size !== (st.photosMeta || []).length || [...ids].some(id => !expected.has(id))) throw new Error('No se puede exportar una copia completa: fotografías duplicadas o modificadas durante la exportación');
     if ((st.photosMeta || []).some(p => !ids.has(p.id))) throw new Error('No se puede exportar una copia completa: faltan fotografías');
   }
   return JSON.stringify({ app: 'IRON PROGRESS', version: 1, exported: new Date().toISOString(), state: st, photos });
